@@ -19,6 +19,9 @@ internal static class Theme
     public static readonly Color Danger = ColorTranslator.FromHtml("#F26D6D");
     public static readonly Color Pitch = ColorTranslator.FromHtml("#15553E");
 
+    /// <summary>Field background while a text box or drop-down has keyboard focus.</summary>
+    public static readonly Color FocusSurface = ColorTranslator.FromHtml("#14304D");
+
     public static readonly Font Body = new("Segoe UI", 9.75f);
     public static readonly Font Small = new("Segoe UI", 8.75f);
     public static readonly Font Bold = new("Segoe UI", 9.75f, FontStyle.Bold);
@@ -27,20 +30,25 @@ internal static class Theme
     public static readonly Font Display = new("Segoe UI", 25f, FontStyle.Bold);
     public static readonly Font Mono = new("Consolas", 9.5f);
 
+    /// <summary>
+    /// Primary action button. The fill is darker than <see cref="Blue"/> so that white label text
+    /// reaches 5.24:1 contrast; the brighter blue is kept for accents and the hover state.
+    /// </summary>
     public static void StylePrimary(Button button)
     {
         button.FlatStyle = FlatStyle.Flat;
-        button.BackColor = Blue;
+        button.BackColor = ColorTranslator.FromHtml("#0663D6");
         button.ForeColor = Text;
         button.Font = Bold;
         button.FlatAppearance.BorderSize = 0;
-        button.FlatAppearance.MouseOverBackColor = ColorTranslator.FromHtml("#1A88FF");
-        button.FlatAppearance.MouseDownBackColor = ColorTranslator.FromHtml("#0663D6");
+        button.FlatAppearance.MouseOverBackColor = ColorTranslator.FromHtml("#0A5FCB");
+        button.FlatAppearance.MouseDownBackColor = ColorTranslator.FromHtml("#0057B8");
         button.Cursor = Cursors.Hand;
         button.AutoSize = true;
         button.MinimumSize = new Size(120, 36);
         button.Padding = new Padding(12, 4, 12, 6);
         button.UseVisualStyleBackColor = false;
+        AttachFocus(button);
     }
 
     public static void StyleGhost(Button button)
@@ -57,6 +65,7 @@ internal static class Theme
         button.MinimumSize = new Size(120, 34);
         button.Padding = new Padding(10, 3, 10, 5);
         button.UseVisualStyleBackColor = false;
+        AttachFocus(button);
     }
 
     public static void StyleInput(Control control)
@@ -64,6 +73,38 @@ internal static class Theme
         control.BackColor = SurfaceDeep;
         control.ForeColor = Text;
         control.Font = Body;
+    }
+
+    /// <summary>
+    /// Gives a control a visible keyboard focus cue: a cyan ring on buttons, a lighter field on
+    /// text boxes and drop-downs. The cue is local only and never changes the layout.
+    /// </summary>
+    public static void AttachFocus(Control control)
+    {
+        if (control is Button button)
+        {
+            var width = button.FlatAppearance.BorderSize;
+            var color = button.FlatAppearance.BorderColor;
+            button.GotFocus += (_, _) =>
+            {
+                button.FlatAppearance.BorderSize = Math.Max(2, width);
+                button.FlatAppearance.BorderColor = Cyan;
+                button.Invalidate();
+            };
+            button.LostFocus += (_, _) =>
+            {
+                button.FlatAppearance.BorderSize = width;
+                button.FlatAppearance.BorderColor = color;
+                button.Invalidate();
+            };
+            return;
+        }
+
+        if (control is TextBox or ComboBox)
+        {
+            control.GotFocus += (_, _) => control.BackColor = FocusSurface;
+            control.LostFocus += (_, _) => control.BackColor = SurfaceDeep;
+        }
     }
 
     public static Label TextLabel(string text, Color? color = null) => new()
@@ -197,6 +238,7 @@ internal sealed class DarkComboBox : ComboBox
         ForeColor = Theme.Text;
         Font = Theme.Body;
         ItemHeight = 21;
+        Theme.AttachFocus(this);
     }
 
     protected override void OnDrawItem(DrawItemEventArgs e)

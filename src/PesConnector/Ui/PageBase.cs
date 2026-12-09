@@ -144,6 +144,72 @@ internal abstract class PageBase : UserControl
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Reports layout defects that would clip text or content on this page: a card shorter
+    /// than its rows, a label that needs more height than it has, a child wider than its card,
+    /// or a horizontal scrollbar. Measured on the live controls, never guessed.
+    /// </summary>
+    internal IReadOnlyList<string> LayoutProblems()
+    {
+        var problems = new List<string>();
+        if (Stack.HorizontalScroll.Visible) problems.Add("horizontal scrollbar is visible");
+        foreach (Control control in Stack.Controls) Visit(control, problems);
+        return problems;
+
+        static void Visit(Control control, List<string> problems)
+        {
+            if (control is Card card && card.Controls.Count > 0)
+            {
+                var bottom = card.Controls.Cast<Control>().Select(child => child.Bottom).DefaultIfEmpty(0).Max();
+                if (bottom > card.Height + 1)
+                    problems.Add($"card '{card.Controls[0].Text}' clips rows: child bottom {bottom} > card height {card.Height}");
+
+                var padding = card.Padding;
+                var widest = card.Controls.Cast<Control>().Select(child => child.Right).DefaultIfEmpty(0).Max();
+                if (widest > card.ClientSize.Width - padding.Right + 1)
+                    problems.Add($"card '{card.Controls[0].Text}' clips a wide child: right {widest} > client width {card.ClientSize.Width}");
+            }
+
+            if (control is Label { AutoSize: true } label && label.Width > 4 && label.Text.Length > 0)
+            {
+                var needed = TextRenderer.MeasureText(label.Text, label.Font, new Size(label.Width, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                if (needed.Height > label.Height + 2)
+                    problems.Add($"label '{Brief(label.Text)}' clips text: needs {needed.Height} px, has {label.Height} px");
+            }
+
+            foreach (Control child in control.Controls) Visit(child, problems);
+        }
+
+        static string Brief(string text)
+        {
+            var single = text.Replace('\n', ' ').Trim();
+            return single.Length <= 42 ? single : single[..42] + "…";
+        }
+    }
+
+    /// <summary>
+    /// Simulates a higher display scale for the layout check: the page area and its fonts grow
+    /// inside the same window, which is the 125 % and 150 % stress case. It is a simulation,
+    /// not a real display setting, and is only used by --ui-smoke and --layout-report.
+    /// </summary>
+    internal void ApplySimulatedScale(float factor)
+    {
+        Scale(new SizeF(factor, factor));
+        ScaleFonts(this, factor);
+        FitCards();
+
+        static void ScaleFonts(Control parent, float factor)
+        {
+            foreach (Control control in parent.Controls)
+            {
+                var font = control.Font;
+                control.Font = new Font(font.FontFamily, font.Size * factor, font.Style, GraphicsUnit.Point);
+                ScaleFonts(control, factor);
+            }
+        }
+    }
+
     public void EnterPage()
     {
         FitCards();
@@ -170,15 +236,20 @@ internal abstract class PageBase : UserControl
         UseMnemonic = false,
     };
 
-    protected static TextBox Input(string text, int width = 230) => new()
+    protected static TextBox Input(string text, int width = 230)
     {
-        Text = text,
-        Width = width,
-        BackColor = Theme.SurfaceDeep,
-        ForeColor = Theme.Text,
-        BorderStyle = BorderStyle.FixedSingle,
-        Font = Theme.Body,
-    };
+        var box = new TextBox
+        {
+            Text = text,
+            Width = width,
+            BackColor = Theme.SurfaceDeep,
+            ForeColor = Theme.Text,
+            BorderStyle = BorderStyle.FixedSingle,
+            Font = Theme.Body,
+        };
+        Theme.AttachFocus(box);
+        return box;
+    }
 
     protected static Button Primary(string text)
     {

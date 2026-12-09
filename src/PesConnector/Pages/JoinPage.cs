@@ -26,6 +26,7 @@ internal sealed class JoinPage : PageBase
     private readonly CheckBox captureKeys = new()
     {
         Text = "Send guest keyboard as player 2 pad",
+        AccessibleName = "Send guest keyboard as player two pad",
         AutoSize = true,
         ForeColor = Theme.Text,
         BackColor = Color.Transparent,

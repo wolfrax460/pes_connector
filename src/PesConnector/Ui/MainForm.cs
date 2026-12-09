@@ -90,6 +90,10 @@ internal sealed class MainForm : Form
         Controls.Add(nav);
         Controls.Add(statusBar);
         Controls.Add(header);
+
+        // The keyboard reaches the page navigation first, then the page content.
+        nav.TabIndex = 0;
+        content.TabIndex = 1;
     }
 
     private void RegisterPages()
@@ -140,6 +144,82 @@ internal sealed class MainForm : Form
         }
 
         return builder.ToString();
+    }
+
+    /// <summary>Measured layout text for one page, used after that page has been navigated to.</summary>
+    internal string Report(string key) => pages.TryGetValue(key, out var page) ? page.LayoutReport() : string.Empty;
+
+    /// <summary>
+    /// Simulates a higher display scale for the layout check: the same window, with every page
+    /// and its fonts enlarged. It is the 125 % and 150 % stress case, not a real display setting.
+    /// </summary>
+    internal void ScaleContent(float factor)
+    {
+        foreach (var page in pages.Values) page.ApplySimulatedScale(factor);
+    }
+
+    /// <summary>
+    /// Walks every page in tab order and reports interactive controls that have no accessible
+    /// name, or that are unreachable by keyboard. Checked on the live controls by --ui-smoke.
+    /// </summary>
+    internal string AccessibilityReport(out int problems)
+    {
+        var builder = new System.Text.StringBuilder();
+        var found = 0;
+        foreach (var (key, page) in pages)
+        {
+            builder.AppendLine($"[{key}]");
+            var step = 0;
+            Walk(page);
+            continue;
+
+            void Walk(Control parent)
+            {
+                foreach (var control in parent.Controls.Cast<Control>().OrderBy(child => child.TabIndex))
+                {
+                    if (IsInteractive(control))
+                    {
+                        var issue = string.Empty;
+                        var name = control.AccessibleName;
+                        if (control is not Button && string.IsNullOrWhiteSpace(name))
+                        {
+                            issue += " MISSING-NAME";
+                            found++;
+                        }
+
+                        if (!control.TabStop)
+                        {
+                            issue += " NOT-IN-TAB-ORDER";
+                            found++;
+                        }
+
+                        builder.AppendLine($"  {++step:00} {control.GetType().Name} " +
+                                           $"'{Brief(control.Text)}' name='{name}'{issue}");
+                    }
+
+                    if (control.HasChildren) Walk(control);
+                }
+            }
+        }
+
+        problems = found;
+        return builder.ToString();
+
+        static bool IsInteractive(Control control) =>
+            control is TextBox or ComboBox or Button or CheckBox or TrackBar or ListView;
+
+        static string Brief(string? text)
+        {
+            var single = (text ?? string.Empty).Replace('\n', ' ').Trim();
+            return single.Length <= 40 ? single : single[..40] + "…";
+        }
+    }
+
+    /// <summary>Measured layout defects on one page, prefixed with the page key.</summary>
+    internal IReadOnlyList<string> LayoutProblems(string key)
+    {
+        if (!pages.TryGetValue(key, out var page)) return [];
+        return page.LayoutProblems().Select(problem => $"[{key}] {problem}").ToArray();
     }
 
     public void Navigate(string key)

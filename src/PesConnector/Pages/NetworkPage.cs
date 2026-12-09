@@ -21,6 +21,7 @@ internal sealed class NetworkPage : PageBase
     private readonly Button probeButton;
     private readonly Label probeValue = Value("No probe measured");
     private readonly Label sessionValue = Value("No session");
+    private readonly Label timingValue = Value("Not measured");
     private readonly Label integrityValue = Value("Not checked");
     private readonly Label probeStateValue = Value("Diagnostic probe is not running");
 
@@ -65,6 +66,11 @@ internal sealed class NetworkPage : PageBase
 
         var sessionCard = new Card("This session");
         sessionCard.Controls.Add(sessionValue);
+        sessionCard.Controls.Add(KeyLabel("Input arrival interval"));
+        sessionCard.Controls.Add(timingValue);
+        sessionCard.Controls.Add(Theme.MutedLabel(
+            "Arrival interval is measured on the host, between accepted guest frames. "
+            + "It is not input-to-display latency and not gameplay latency."));
         sessionCard.Controls.Add(Theme.MutedLabel(
             "Adapter bytes cover all local traffic on the adapter from the moment the room opened. They are not WAN usage."));
         var integrityRow = Row.Of(KeyLabel("WAN isolation"), integrityValue);
@@ -185,6 +191,13 @@ internal sealed class NetworkPage : PageBase
                 $"Host room {host.RoomId} on port {host.Port}. {host.State}. "
                 + $"Guest input frames {host.FramesReceived}, dropped {host.FramesDropped}, "
                 + $"adapter bytes since open {Services.AdapterBytesDelta():N0}.";
+
+            var timing = host.FrameTiming;
+            timingValue.Text = timing.IsMeasured
+                ? $"Median {timing.MedianMs:0.0} ms · p95 {timing.P95Ms:0.0} ms · longest gap {timing.MaxMs:0.0} ms "
+                  + $"over {timing.Samples} intervals."
+                : "Not measured. Too few guest frames have arrived.";
+            timingValue.ForeColor = timing.IsMeasured ? Theme.Text : Theme.Muted;
         }
         else if (guest is not null)
         {
@@ -192,10 +205,14 @@ internal sealed class NetworkPage : PageBase
                 $"Guest paired to {guest.HostEndPoint}. Control round trip "
                 + (guest.RoundTripMs is { } ms ? $"{ms:F1} ms" : "not measured yet")
                 + $". Frames sent {guest.FramesSent}, dropped {guest.FramesDropped}.";
+            timingValue.Text = "Not measured here. The host measures guest input arrival.";
+            timingValue.ForeColor = Theme.Muted;
         }
         else
         {
             sessionValue.Text = "No session. No latency value has been measured.";
+            timingValue.Text = "Not measured. No guest input has arrived on this PC.";
+            timingValue.ForeColor = Theme.Muted;
         }
 
         if (Services.Browser.Rooms().Count > 0)

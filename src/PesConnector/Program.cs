@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using PesConnector.Platform;
 using PesConnector.Ui;
@@ -31,29 +32,46 @@ internal static class Program
         if (sizeIndex >= 0 && sizeIndex + 1 < args.Length && TryParseSize(args[sizeIndex + 1], out var size))
             form.ClientSize = size;
 
+        // --scale enlarges every page and its fonts inside the same window: the layout stress
+        // case at a higher display scale. It is a simulation, not a real 125 % or 150 % display.
+        var scaleIndex = Array.FindIndex(args, value => string.Equals(value, "--scale", StringComparison.Ordinal));
+        var scale = 1f;
+        if (scaleIndex >= 0 && scaleIndex + 1 < args.Length && TryParseScale(args[scaleIndex + 1], out var requested))
+        {
+            scale = requested;
+            form.ScaleContent(scale);
+        }
+
         if (args.Contains("--layout-report", StringComparer.Ordinal))
         {
             form.Show();
             Application.DoEvents();
+            var problems = new List<string>();
             foreach (var key in form.PageKeys)
             {
                 form.Navigate(key);
                 Application.DoEvents();
+                problems.AddRange(form.LayoutProblems(key));
+                Console.WriteLine($"[{key}]");
+                Console.Write(form.Report(key));
             }
 
-            Console.Write(form.LayoutReport());
+            Console.WriteLine(problems.Count == 0
+                ? "Layout check: no clipping found."
+                : "Layout check: " + problems.Count + " problem(s).");
+            foreach (var problem in problems) Console.WriteLine("  " + problem);
             form.Close();
-            return 0;
+            return problems.Count == 0 ? 0 : 1;
         }
 
         if (smoke)
-            return RunSmoke(form, shotPath, shotDir);
+            return RunSmoke(form, shotPath, shotDir, scale);
 
         Application.Run(form);
         return 0;
     }
 
-    private static int RunSmoke(MainForm form, string? shotPath, string? shotDir)
+    private static int RunSmoke(MainForm form, string? shotPath, string? shotDir, float scale)
     {
         var failure = 0;
         form.Show();
@@ -64,27 +82,43 @@ internal static class Program
             timer.Stop();
             try
             {
-                if (shotPath is not null) SaveScreenshot(form, shotPath);
-                if (shotDir is not null)
+                Console.WriteLine($"UI smoke: client {form.ClientSize.Width}x{form.ClientSize.Height}, scale {scale:0.##}.");
+
+                var accessibility = form.AccessibilityReport(out var nameProblems);
+                Console.WriteLine("Accessibility report:");
+                Console.Write(accessibility);
+                Console.WriteLine($"Accessibility problems: {nameProblems}");
+
+                var layout = new List<string>();
+                foreach (var key in form.PageKeys)
                 {
-                    Directory.CreateDirectory(shotDir);
-                    foreach (var key in form.PageKeys)
+                    form.Navigate(key);
+                    Application.DoEvents();
+                    Thread.Sleep(160);
+                    Application.DoEvents();
+                    layout.AddRange(form.LayoutProblems(key));
+                    if (shotDir is not null)
                     {
-                        form.Navigate(key);
-                        Application.DoEvents();
-                        Thread.Sleep(180);
-                        Application.DoEvents();
+                        Directory.CreateDirectory(shotDir);
                         SaveScreenshot(form, Path.Combine(shotDir, key + ".png"));
                     }
-
-
-                    form.Navigate("home");
                 }
+
+                Console.WriteLine("Layout report:");
+                if (layout.Count == 0) Console.WriteLine("  no clipping found");
+                foreach (var problem in layout) Console.WriteLine("  " + problem);
+                Console.WriteLine($"Layout problems: {layout.Count}");
+
+                form.Navigate("home");
+                Application.DoEvents();
+                if (shotPath is not null) SaveScreenshot(form, shotPath);
+
+                if (nameProblems > 0 || layout.Count > 0) failure = 1;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                            or System.Runtime.InteropServices.ExternalException)
             {
-                Console.Error.WriteLine("Screenshot failed: " + ex.Message);
+                Console.Error.WriteLine("UI smoke failed: " + ex.Message);
                 failure = 1;
             }
 
@@ -103,6 +137,15 @@ internal static class Program
             return false;
         if (width < 800 || height < 520) return false;
         size = new Size(width, height);
+        return true;
+    }
+
+    private static bool TryParseScale(string text, out float scale)
+    {
+        scale = 1f;
+        if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return false;
+        if (value < 1f || value > 2f) return false;
+        scale = value;
         return true;
     }
 

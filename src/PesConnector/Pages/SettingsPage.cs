@@ -26,13 +26,22 @@ internal sealed class SettingsPage : PageBase
         roomName = Input(services.Settings.RoomName, 240);
         roomName.AccessibleName = "Default room name";
 
-        fps = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120, BackColor = Theme.SurfaceDeep, ForeColor = Theme.Text };
+        fps = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Width = 120,
+            BackColor = Theme.SurfaceDeep,
+            ForeColor = Theme.Text,
+            AccessibleName = "Video frame rate target",
+        };
+        Theme.AttachFocus(fps);
         fps.Items.AddRange(["30", "60"]);
         fps.SelectedItem = services.Settings.FpsTarget == 60 ? "60" : "30";
 
         neutralize = new CheckBox
         {
             Text = "Send a neutral input frame when this window loses focus",
+            AccessibleName = "Send a neutral input frame when the window loses focus",
             AutoSize = true,
             Checked = services.Settings.NeutralizeOnFocusLoss,
             ForeColor = Theme.Text,
@@ -41,6 +50,7 @@ internal sealed class SettingsPage : PageBase
         reducedMotion = new CheckBox
         {
             Text = "Reduce motion (no hero animation)",
+            AccessibleName = "Reduce motion, no hero animation",
             AutoSize = true,
             Checked = services.Settings.ReducedMotion,
             ForeColor = Theme.Text,

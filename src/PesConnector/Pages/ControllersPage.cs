@@ -45,6 +45,7 @@ internal sealed class ControllersPage : PageBase
     private readonly CheckBox testKeys = new()
     {
         Text = "Capture bound keys on this PC for a live test",
+        AccessibleName = "Capture bound keys for a live test",
         AutoSize = true,
         ForeColor = Theme.Text,
         BackColor = Color.Transparent,
@@ -70,10 +71,10 @@ internal sealed class ControllersPage : PageBase
             BackColor = Color.Transparent,
             Margin = new Padding(0, 4, 0, 6),
         };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
+        // Auto-sized columns follow the font at 125 % and 150 % DPI. Fixed pixel columns
+        // clipped the action names at a high scale.
+        for (var column = 0; column < 4; column++)
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var actions = GuestControlMap.Actions;
         for (var index = 0; index < actions.Length; index += 2)
         {

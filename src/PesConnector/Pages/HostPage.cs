@@ -37,6 +37,7 @@ internal sealed class HostPage : PageBase
     };
     private readonly Label guestValue = Value("No guest");
     private readonly Label inputValue = Value("No input received");
+    private readonly Label timingValue = Value("Not measured");
     private readonly Label discoveryValue = Value("Room is not advertised");
 
     public HostPage(AppServices services)
@@ -85,6 +86,11 @@ internal sealed class HostPage : PageBase
         var input = new Card("Guest input channel");
         input.Controls.Add(KeyLabel("Input"));
         input.Controls.Add(inputValue);
+        input.Controls.Add(KeyLabel("Input arrival interval"));
+        input.Controls.Add(timingValue);
+        input.Controls.Add(Theme.MutedLabel(
+            "Arrival interval is the time between accepted guest frames as they reach this host. "
+            + "It is not input-to-display latency and not gameplay latency."));
         input.Controls.Add(Theme.MutedLabel(
             "Guest input is received and validated. No approved signed virtual pad backend is wired to the game yet, so it is not delivered to PES."));
 
@@ -205,6 +211,8 @@ internal sealed class HostPage : PageBase
             fingerprintValue.Text = "—";
             guestValue.Text = "No guest";
             inputValue.Text = "No input received";
+            timingValue.Text = "Not measured";
+            timingValue.ForeColor = Theme.Muted;
             discoveryValue.Text = "Room is not advertised";
             return;
         }
@@ -224,7 +232,15 @@ internal sealed class HostPage : PageBase
             : $"{host.GuestName} at {host.GuestAddress} · connected {host.ConnectedAt:HH:mm:ss}";
         inputValue.Text = host.FramesReceived == 0
             ? "No input frame received yet."
-            : $"{host.FramesReceived} frames received, {host.FramesDropped} dropped. Last {host.LastInputAt:HH:mm:ss}.";
+            : $"{host.FramesReceived} frames received, {host.FramesDropped} dropped. Last {host.LastInputAt:HH:mm:ss}."
+            + $" Delivery path: {host.PadBackend.Name}.";
+
+        var timing = host.FrameTiming;
+        timingValue.Text = timing.IsMeasured
+            ? $"Median {timing.MedianMs:0.0} ms · p95 {timing.P95Ms:0.0} ms · longest gap {timing.MaxMs:0.0} ms "
+              + $"over {timing.Samples} intervals."
+            : "Not measured. Too few guest frames have arrived.";
+        timingValue.ForeColor = timing.IsMeasured ? Theme.Text : Theme.Muted;
         discoveryValue.Text = Services.Advertiser is null
             ? "Not advertised. Share the address and PIN manually."
             : $"Advertised every 2 s on {Services.SelectedAdapter()?.Address}. Found by guests on this subnet only.";
