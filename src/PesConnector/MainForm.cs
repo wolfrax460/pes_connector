@@ -1,111 +1,284 @@
 using System.Net;
-using System.Drawing;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 
 namespace PesConnector;
 
 internal sealed class MainForm : Form
 {
-    private readonly ComboBox addresses = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
-    private readonly TextBox guestAddress = new() { Width = 210, PlaceholderText = "Host IPv4 address" };
+    private readonly ComboBox addresses = new()
+    {
+        AccessibleName = "Local adapter IPv4 address",
+        DropDownStyle = ComboBoxStyle.DropDownList,
+        Width = 210,
+    };
+    private readonly TextBox guestAddress = new()
+    {
+        AccessibleName = "Host IPv4 address",
+        Width = 210,
+        PlaceholderText = "Host IPv4 address",
+    };
     private readonly Label hostStatus = new() { AutoSize = true, Text = "Not hosting" };
     private readonly Label guestStatus = new() { AutoSize = true, Text = "Not connected" };
-    private readonly Label gameStatus = new() { AutoSize = true, Text = "Game not selected (host only)" };
-    private readonly Button hostButton = new() { Text = "Start LAN probe", AutoSize = true };
-    private readonly Button checkButton = new() { Text = "Test connection", AutoSize = true };
-    private readonly CancellationTokenSource closing = new();
+    private readonly Label gameStatus = new()
+    {
+        AutoSize = true,
+        Text = "Game not selected (host only)",
+        UseMnemonic = false,
+    };
+    private readonly Button refreshButton = CreateButton("Refresh adapters");
+    private readonly Button hostButton = CreateButton("Start LAN probe");
+    private readonly Button checkButton = CreateButton("Test connection");
+    private readonly Font bodyFont = new("Segoe UI", 11);
+    private readonly Font titleFont = new("Segoe UI", 25, FontStyle.Bold);
+    private readonly CancellationTokenSource lifetime = new();
     private LanProbe? host;
+    private bool releasingResources;
 
     public MainForm()
     {
         Text = "PES Connector | Phase 1 prototype";
-        MinimumSize = new Size(640, 540);
-        Size = new Size(820, 620);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        MinimumSize = new Size(360, 320);
+        ClientSize = new Size(720, 520);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(12, 24, 40);
         ForeColor = Color.White;
-        Font = new Font("Segoe UI", 11);
+        Font = bodyFont;
 
-        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, Padding = new Padding(24) };
-        Controls.Add(panel);
-        panel.Controls.Add(new Label { Text = "PES CONNECTOR", AutoSize = true,
-            Font = new Font("Segoe UI", 25, FontStyle.Bold), ForeColor = Color.DeepSkyBlue });
-        panel.Controls.Add(new Label { AutoSize = true, Text = "LAN diagnostic prototype • Gameplay integration not yet available" });
-        panel.Controls.Add(new Label { AutoSize = true, Text = "HOST | Select the adapter connected to your friend" });
-        var refresh = new Button { Text = "Refresh adapters", AutoSize = true };
-        refresh.Click += (_, _) => RefreshAddresses();
-        panel.Controls.Add(Row(addresses, refresh, hostButton));
-        panel.Controls.Add(hostStatus);
-        panel.Controls.Add(new Label { AutoSize = true, Text = "JOIN | Enter the host address and test the connection" });
-        panel.Controls.Add(Row(guestAddress, checkButton));
-        panel.Controls.Add(guestStatus);
-        panel.Controls.Add(new Label { AutoSize = true, Text = "GAME | Select PES2017.exe on the host (no files changed)" });
-        var selectGame = new Button { Text = "Select game executable", AutoSize = true };
-        selectGame.Click += (_, _) =>
+        var panel = new FlowLayoutPanel
         {
-            using var picker = new OpenFileDialog { Filter = "PES executable (PES2017.exe)|PES2017.exe|Executables (*.exe)|*.exe" };
-            if (picker.ShowDialog(this) == DialogResult.OK)
-                gameStatus.Text = "Selected: " + Path.GetFileName(picker.FileName) + " (compatibility unverified)";
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = true,
+            Padding = new Padding(20),
         };
-        panel.Controls.Add(Row(selectGame, gameStatus));
-        panel.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(720, 0),
-            Text = "Next: manually pair Sunshine and Moonlight on an isolated network. This probe does not stream video, send controller input, measure internet usage, or authenticate players." });
+        var selectGame = CreateButton("Select game executable");
+        var title = new Label
+        {
+            Text = "PES Connector",
+            AutoSize = true,
+            Font = titleFont,
+            ForeColor = Color.DeepSkyBlue,
+        };
+        panel.Controls.AddRange([
+            title,
+            Heading("Host", "Choose an IPv4 address on the test LAN."),
+            Row(addresses, refreshButton, hostButton),
+            hostStatus,
+            Heading("Join", "Enter the host’s IPv4 address to test reachability."),
+            Row(guestAddress, checkButton),
+            guestStatus,
+            Heading("Game", "Select a game executable on the host."),
+            Row(selectGame),
+            gameStatus,
+            new Label
+            {
+                AutoSize = true,
+                Text = "Diagnostics only. Use Sunshine and Moonlight separately for the isolated test.",
+                Margin = new Padding(3, 16, 3, 3),
+            },
+        ]);
+        panel.ClientSizeChanged += (_, _) => FitToPanel(panel);
+        Controls.Add(panel);
+        FitToPanel(panel);
+
+        refreshButton.Click += (_, _) => RefreshAddresses();
         hostButton.Click += (_, _) => ToggleHost();
         checkButton.Click += async (_, _) => await CheckConnection();
-        FormClosing += (_, _) => { closing.Cancel(); host?.Dispose(); };
+        guestAddress.TextChanged += (_, _) => guestStatus.Text = "Not connected";
+        selectGame.Click += (_, _) => SelectGame();
         RefreshAddresses();
     }
 
+    private static Button CreateButton(string text) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        BackColor = Color.FromArgb(24, 86, 157),
+        ForeColor = Color.White,
+        FlatStyle = FlatStyle.Flat,
+    };
+
+    private static Label Heading(string name, string instructions) => new()
+    {
+        Text = $"{name} · {instructions}",
+        AutoSize = true,
+        ForeColor = Color.LightSkyBlue,
+        Margin = new Padding(3, 12, 3, 3),
+    };
+
     private static FlowLayoutPanel Row(params Control[] controls)
     {
-        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(720, 0) };
-        foreach (var c in controls)
+        var row = new FlowLayoutPanel
         {
-            if (c is Button b) { b.BackColor = Color.FromArgb(24, 86, 157); b.ForeColor = Color.White; b.FlatStyle = FlatStyle.Flat; }
-            row.Controls.Add(c);
-        }
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            Margin = Padding.Empty,
+        };
+        row.Controls.AddRange(controls);
         return row;
+    }
+
+    private static void FitToPanel(FlowLayoutPanel panel)
+    {
+        var width = panel.ClientSize.Width - panel.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth;
+        panel.SuspendLayout();
+        foreach (Control control in panel.Controls)
+            control.MaximumSize = new Size(Math.Max(1, width - control.Margin.Horizontal), 0);
+        panel.ResumeLayout();
+    }
+
+    private void SelectGame()
+    {
+        using var picker = new OpenFileDialog
+        {
+            Title = "Select game executable",
+            Filter = "PES 2017 game files|PES2017.exe;FC 2026.exe|Executables (*.exe)|*.exe",
+            CheckFileExists = true,
+            RestoreDirectory = true,
+            AddToRecent = false,
+        };
+        if (picker.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        var filename = Path.GetFileName(picker.FileName);
+        if (!Path.GetExtension(filename).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            gameStatus.Text = "Select a file with an .exe extension.";
+            return;
+        }
+
+        gameStatus.Text = $"Selected: {filename} (compatibility unverified)";
     }
 
     private void RefreshAddresses()
     {
-        if (host != null) return;
+        var previous = addresses.SelectedItem;
         addresses.Items.Clear();
-        foreach (var address in LanProbe.Addresses()) addresses.Items.Add(address);
-        if (addresses.Items.Count > 0) addresses.SelectedIndex = 0;
-        hostStatus.Text = addresses.Items.Count == 0 ? "No private IPv4 adapter found" : "Not hosting";
+        hostButton.Enabled = false;
+        try
+        {
+            var current = LanProbe.Addresses();
+            addresses.Items.AddRange(current);
+            if (current.Length > 0)
+            {
+                addresses.SelectedItem = previous;
+                if (addresses.SelectedIndex < 0)
+                    addresses.SelectedIndex = 0;
+                hostButton.Enabled = true;
+            }
+            hostStatus.Text = current.Length == 0 ? "No eligible IPv4 adapter found" : "Not hosting";
+        }
+        catch (NetworkInformationException)
+        {
+            hostStatus.Text = "Could not read network adapters. Try refreshing.";
+        }
     }
 
     private void ToggleHost()
     {
-        if (host != null)
+        if (host is not null)
         {
-            host.Dispose(); host = null; addresses.Enabled = true;
-            hostButton.Text = "Start LAN probe"; hostStatus.Text = "Not hosting"; return;
+            StopHost();
+            return;
         }
-        if (addresses.SelectedItem is not IPAddress address) { hostStatus.Text = "Select a local adapter first."; return; }
+
+        if (addresses.SelectedItem is not IPAddress address)
+        {
+            hostStatus.Text = "Select a local adapter first.";
+            return;
+        }
+
         try
         {
             host = new LanProbe(address);
             addresses.Enabled = false;
+            refreshButton.Enabled = false;
             hostButton.Text = "Stop LAN probe";
-            hostStatus.Text = $"Probe listening at {address}:{LanProbe.Port} (not a game room)";
+            hostStatus.Text = $"Diagnostic probe listening at {address}:{LanProbe.Port}";
+            _ = ObserveListenerAsync(host);
         }
-        catch (Exception ex) { hostStatus.Text = "Cannot start: " + ex.Message; }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or
+                                    NetworkInformationException or SocketException)
+        {
+            hostStatus.Text = $"Cannot start probe. {ex.Message}";
+        }
+    }
+
+    private void StopHost()
+    {
+        host?.Dispose();
+        host = null;
+        addresses.Enabled = true;
+        refreshButton.Enabled = true;
+        hostButton.Text = "Start LAN probe";
+        RefreshAddresses();
+    }
+
+    private async Task ObserveListenerAsync(LanProbe listener)
+    {
+        await listener.Completion;
+        if (releasingResources || host != listener)
+            return;
+
+        StopHost();
+        hostStatus.Text = "The diagnostic listener stopped. Start it again to retest.";
     }
 
     private async Task CheckConnection()
     {
-        if (!IPAddress.TryParse(guestAddress.Text.Trim(), out var address) || !LanProbe.IsLocal(address))
-        { guestStatus.Text = "Enter a private or link-local IPv4 address."; return; }
+        if (!LanProbe.TryParseAddress(guestAddress.Text, out var address))
+        {
+            guestStatus.Text = "Enter a private, link-local or loopback IPv4 address.";
+            return;
+        }
+
+        guestAddress.Enabled = false;
         checkButton.Enabled = false;
-        guestStatus.Text = "Testing...";
+        guestStatus.Text = "Testing…";
         try
         {
-            var ms = await LanProbe.CheckAsync(address, closing.Token);
-            if (!IsDisposed) guestStatus.Text = $"Probe reachable • TCP request/reply: {ms:F1} ms (not gameplay latency)";
+            var milliseconds = await LanProbe.CheckAsync(address, lifetime.Token);
+            if (!releasingResources)
+                guestStatus.Text = $"Diagnostic TCP round trip: {milliseconds:F1} ms";
         }
-        catch (Exception ex) { if (!IsDisposed) guestStatus.Text = "Probe failed: " + ex.Message; }
-        finally { if (!IsDisposed) checkButton.Enabled = true; }
+        catch (OperationCanceledException) when (releasingResources) { }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or TimeoutException or
+                                    NetworkInformationException or SocketException or IOException)
+        {
+            if (!releasingResources)
+                guestStatus.Text = $"Probe failed. {ex.Message}";
+        }
+        finally
+        {
+            if (!releasingResources)
+            {
+                guestAddress.Enabled = true;
+                checkButton.Enabled = true;
+            }
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        var release = disposing && !releasingResources;
+        if (release)
+        {
+            releasingResources = true;
+            lifetime.Cancel();
+            host?.Dispose();
+            lifetime.Dispose();
+        }
+
+        base.Dispose(disposing);
+
+        if (release)
+        {
+            titleFont.Dispose();
+            bodyFont.Dispose();
+        }
     }
 }
