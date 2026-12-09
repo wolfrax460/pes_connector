@@ -1,0 +1,25 @@
+PES CONNECTOR - before you install
+
+This setup installs the PES Connector companion only.
+
+It does NOT install:
+  - the game or any game file
+  - a streaming host or client (Sunshine, Moonlight)
+  - a virtual gamepad driver
+  - a firewall rule
+  - a Windows certificate
+
+It needs no internet connection and no account.
+
+Before you install:
+  1. Read docs/QUICKSTART.md for the two-computer steps.
+  2. Install Sunshine and Moonlight separately from their official releases.
+  3. Confirm you own an authorized copy of the game.
+
+The companion stores settings and optional reports in
+%LOCALAPPDATA%\PESConnector. Uninstall removes that folder and nothing else.
+
+A two-player match is not proven by this release. Check docs/STATUS.md first.
+
+PES Connector is an independent project. It is not affiliated with Konami or EA.
+Source is MIT licensed. Third-party products keep their own licenses.

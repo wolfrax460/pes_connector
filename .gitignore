@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.exe
+*.dll
+*.cpk
+*.pdb
+artifacts/
+local-research/
