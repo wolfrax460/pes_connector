@@ -500,6 +500,26 @@ Check("Frame timing ring stays bounded and ignores a backwards clock", () =>
     Assert(stats.Snapshot().MaxMs < 1000, "A backwards jump must not create a huge interval");
 });
 
+Check("Endpoint parser accepts IP with or without a port and rejects bad input", () =>
+{
+    Assert(LanAddressing.TryParseEndpoint("10.5.112.254", 42718, out var a, out var p) && p == 42718 && a!.ToString() == "10.5.112.254", "Bare IP");
+    Assert(LanAddressing.TryParseEndpoint(" 10.5.112.254:42718 ", 1, out _, out p) && p == 42718, "IP with port");
+    Assert(LanAddressing.TryParseEndpoint("192.168.1.10:5000", 42718, out _, out p) && p == 5000, "Custom port");
+    foreach (var bad in new[] { "10.5.112.254:", "10.5.112.254:0", "10.5.112.254:65536", "10.5.112.254:12ab",
+                 "10.5.112.254:1:2", "8.8.8.8:42718", "example.com:42718", "::1", "", "  " })
+        Assert(!LanAddressing.TryParseEndpoint(bad, 42718, out _, out _), "Expected rejection: " + bad);
+    Assert(!LanAddressing.TryParseEndpoint(null, 42718, out _, out _), "Null");
+});
+
+Check("PIN normalizer accepts pasted forms and rejects wrong lengths", () =>
+{
+    foreach (var good in new[] { "016544", "016 544", " 016-544 ", "016\u00A0544" })
+        Assert(RoomPin.TryNormalize(good, out var pin) && pin == "016544", "Expected 016544 from: " + good);
+    foreach (var bad in new[] { "0165444", "01654", "01654a", "", "      ", "١٢٣٤٥٦" })
+        Assert(!RoomPin.TryNormalize(bad, out _), "Expected rejection: " + bad);
+    Assert(!RoomPin.TryNormalize(null, out _), "Null");
+});
+
 // ---------------------------------------------------------------- session
 
 LanAdapter loopbackAdapter(int port) => new(IPAddress.Loopback, 8, 1, "Loopback", "Loopback test adapter");

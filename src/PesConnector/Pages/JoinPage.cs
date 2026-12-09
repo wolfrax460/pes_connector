@@ -48,11 +48,15 @@ internal sealed class JoinPage : PageBase
         StretchToCardWidth(rooms);
 
         manualAddress = Input(services.Settings.LastJoinAddress ?? string.Empty, 170);
-        manualAddress.PlaceholderText = "192.168.1.10";
+        manualAddress.PlaceholderText = "e.g. 10.5.112.254";
         manualAddress.AccessibleName = "Host IPv4 address";
         pin = Input(string.Empty, 110);
         pin.PlaceholderText = "6 digits";
-        pin.MaxLength = 8;
+        pin.MaxLength = 12; // room for spaces or hyphens when pasting
+        pin.KeyDown += PairOnEnter;
+        manualAddress.KeyDown += PairOnEnter;
+        rooms.SelectedIndexChanged += (_, _) => ShowSelectedHint();
+        rooms.DoubleClick += (_, _) => PairOrFocusPin();
         pin.AccessibleName = "Room PIN";
 
         pairButton = Primary("Pair with room");
@@ -73,9 +77,9 @@ internal sealed class JoinPage : PageBase
         discoveryCard.Controls.Add(Row.Of(refreshButton));
 
         var manualCard = new Card("Manual connection", "Use this when discovery is blocked by the firewall or the subnet.");
-        manualCard.Controls.Add(KeyLabel("Host IPv4 address"));
+        manualCard.Controls.Add(KeyLabel("Host address (the IP shown on the host PC)"));
         manualCard.Controls.Add(manualAddress);
-        manualCard.Controls.Add(KeyLabel("Room PIN"));
+        manualCard.Controls.Add(KeyLabel("Room PIN (6 digits)"));
         manualCard.Controls.Add(pin);
         manualCard.Controls.Add(Row.Of(pairButton, leaveButton));
         manualCard.Controls.Add(manualValue);
@@ -161,20 +165,26 @@ internal sealed class JoinPage : PageBase
         }
         else
         {
-            if (!LanAddressing.TryParseAddress(manualAddress.Text, out var address) || address is null)
+            if (!LanAddressing.TryParseEndpoint(manualAddress.Text, Session.RoomHost.DefaultPort,
+                    out var address, out var hostPort) || address is null)
             {
-                Note("Enter a private, link-local or loopback IPv4 address.", Theme.Warning);
+                Note("That address is not valid. Type only the host's IP, for example 10.5.112.254 "
+                     + "(a trailing :42718 is fine). Local addresses only: 10.x, 172.16-31.x, 192.168.x.", Theme.Warning);
+                manualAddress.Focus();
+                manualAddress.SelectAll();
                 return;
             }
 
-            endpoint = new IPEndPoint(address, Session.RoomHost.DefaultPort);
+            endpoint = new IPEndPoint(address, hostPort);
             roomId = Session.SessionProtocol.WildcardRoomId;
             fingerprint = null;
         }
 
-        if (pin.Text.Trim().Length < 4)
+        if (!Session.RoomPin.TryNormalize(pin.Text, out var cleanPin))
         {
-            Note("Enter the room PIN shown on the host.", Theme.Warning);
+            Note("The PIN must be exactly 6 digits, as shown on the host (spaces are fine).", Theme.Warning);
+            pin.Focus();
+            pin.SelectAll();
             return;
         }
 
@@ -183,7 +193,7 @@ internal sealed class JoinPage : PageBase
         stateValue.ForeColor = Theme.Text;
         try
         {
-            var guest = await Services.PairAsync(endpoint, roomId, pin.Text.Trim(), fingerprint, CancellationToken.None);
+            var guest = await Services.PairAsync(endpoint, roomId, cleanPin, fingerprint, CancellationToken.None);
             pin.Text = string.Empty;
             stateValue.Text = fingerprint is null
                 ? "Paired without a discovered fingerprint. Compare the host fingerprint by voice."
@@ -196,7 +206,7 @@ internal sealed class JoinPage : PageBase
         {
             stateValue.Text = "Not paired";
             stateValue.ForeColor = Theme.Danger;
-            Note($"Pairing failed. {ex.Message}", Theme.Danger);
+            Note(FriendlyPairError(ex), Theme.Danger);
         }
         finally
         {
@@ -204,6 +214,41 @@ internal sealed class JoinPage : PageBase
             RefreshPage();
         }
     }
+
+    private void PairOnEnter(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode != Keys.Enter || !pairButton.Enabled) return;
+        e.SuppressKeyPress = true;
+        _ = PairAsync();
+    }
+
+    private void ShowSelectedHint()
+    {
+        if (rooms.SelectedItems.Count == 0 || rooms.SelectedItems[0].Tag is not RoomAnnouncement room) return;
+        manualValue.Text = string.IsNullOrWhiteSpace(manualAddress.Text)
+            ? $"Selected \"{room.RoomName}\". Type its PIN and press Pair with room."
+            : "The address box is filled in, so it will be used. Clear it to join the selected room.";
+    }
+
+    private void PairOrFocusPin()
+    {
+        if (RoomPinReady()) _ = PairAsync();
+        else pin.Focus();
+    }
+
+    private bool RoomPinReady() => Session.RoomPin.TryNormalize(pin.Text, out _) && pairButton.Enabled;
+
+    private static string FriendlyPairError(Exception ex) => ex switch
+    {
+        System.Net.Sockets.SocketException =>
+            "Could not reach the host. Check that both PCs are on the same Wi-Fi or hotspot, "
+            + "the host shows \"Room open\", the IP is correct, and Windows Firewall allows PES Connector (TCP 42718).",
+        System.Security.Authentication.AuthenticationException =>
+            "The secure handshake failed. Check the address and ask the host to close and reopen the room.",
+        TimeoutException or OperationCanceledException =>
+            "The host did not answer in time. Check the network and that the room is still open.",
+        _ => $"Pairing failed. {ex.Message}",
+    };
 
     private async Task LeaveAsync()
     {

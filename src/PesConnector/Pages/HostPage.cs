@@ -228,7 +228,7 @@ internal sealed class HostPage : PageBase
         pinValue.Text = $"{host.Pin[..3]} {host.Pin[3..]}";
         fingerprintValue.Text = DiscoveryProtocol.ShortFingerprint(host.Fingerprint);
         guestValue.Text = host.GuestName is null
-            ? $"Waiting. Share {Services.SelectedAdapter()?.Address}:{host.Port} and the PIN."
+            ? $"Waiting. Tell your friend: address {Services.SelectedAdapter()?.Address} and PIN {host.Pin}."
             : $"{host.GuestName} at {host.GuestAddress} · connected {host.ConnectedAt:HH:mm:ss}";
         inputValue.Text = host.FramesReceived == 0
             ? "No input frame received yet."

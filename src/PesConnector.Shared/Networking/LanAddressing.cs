@@ -70,6 +70,35 @@ public static class LanAddressing
         return false;
     }
 
+    /// <summary>
+    /// Accepts "192.168.1.10" or "192.168.1.10:42718". The address must pass
+    /// <see cref="TryParseAddress"/>; the port must be 1 to 65535. A missing port uses the default.
+    /// </summary>
+    public static bool TryParseEndpoint(string? text, int defaultPort, out IPAddress? address, out int port)
+    {
+        address = null;
+        port = defaultPort;
+        text = text?.Trim() ?? string.Empty;
+        var colon = text.IndexOf(':');
+        if (colon >= 0)
+        {
+            if (colon != text.LastIndexOf(':')) return false; // more than one colon: not an IPv4 endpoint
+            var portText = text[(colon + 1)..];
+            text = text[..colon];
+            if (portText.Length is 0 or > 5 || !portText.All(char.IsAsciiDigit)) return false;
+            port = int.Parse(portText, System.Globalization.CultureInfo.InvariantCulture);
+            if (port is < 1 or > 65535) return false;
+        }
+
+        if (!TryParseAddress(text, out address) || address is null)
+        {
+            address = null;
+            return false;
+        }
+
+        return true;
+    }
+
     public static IReadOnlyList<LanAdapter> Adapters() => Enumerate()
         .GroupBy(adapter => adapter.Address)
         .Where(group => group.Count() == 1)
