@@ -13,7 +13,7 @@ Last synced with `origin` at `8498f78`.
   sanitized diagnostics export, UI smoke with accessibility and layout checks, self-check.
 - `src/PesConnector/Cli`: headless `--host` and `--guest` modes. Steps:
   [HEADLESS-TESTING.md](HEADLESS-TESTING.md).
-- `tests/PesConnector.Tests`: 25 default regression checks plus one opt-in live discovery check.
+- `tests/PesConnector.Tests`: 27 default regression checks plus one opt-in live discovery check.
 - `build/publish.ps1` and `build/pes-connector.iss`: self-contained staging folder and a reviewed
   installer definition.
 
@@ -24,11 +24,11 @@ Last synced with `origin` at `8498f78`.
 | .NET SDK | **PASS** | SDK `10.0.401` and `10.0.102`, runtime `10.0.12` |
 | GitHub Actions run `48304128709` on `d57ba14` | **PASS** | build, 25 checks, self-check, publish and artifact upload passed |
 | Release build, all projects, `--warnaserror` | **PASS** | 0 warnings, 0 errors |
-| Regression suite | **PASS** | 25 checks, 0 failed |
+| Regression suite | **PASS** | 27 checks, 0 failed on the merged branch (`67191f6`); CI run `48304128709` on `d57ba14` passed 25 |
 | Busy-path handshake cap | **PASS** | 12 peers while busy: peak 2 handshakes, extras closed at accept, paired guest kept sending |
 | Pad backend seam | **PASS** | null backend by default (`IsAvailable` false); a test backend received frames and one neutral frame on leave; 0 backend failures |
 | Input arrival interval on Host and Network pages | **PASS** | both pages carry the label; short windows read "Not measured" |
-| Accessibility report (names, tab stops) | **PASS** | 0 problems on all eight pages |
+| Accessibility report (names, tab stops) | **PASS** | 0 problems on all eight pages, rechecked after the join-flow change |
 | Layout check, 1200×720 and 1024×600 | **PASS** | 0 clipping problems at 100 % |
 | Layout check at 125 % and 150 % (simulated scale) | **PASS** | 0 problems; fonts and sizes scaled inside the same window |
 | Text contrast | **PASS** | measured; one defect fixed (primary button 3.76:1 → 5.24:1) |

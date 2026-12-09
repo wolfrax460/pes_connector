@@ -42,11 +42,12 @@ dotnet run --project tests/PesConnector.Tests/PesConnector.Tests.csproj -c Relea
 | Timing | Median, p95, max from an injected clock; empty window reads "not measured" | pass | pass | VERIFIED |
 | Timing | Ring stays at 512 samples; backwards clock makes no huge interval | pass | pass | VERIFIED |
 
-Total: **25 passed, 0 failed** on the owner's PC and in GitHub Actions run `48304128709` on
-`d57ba14`. The two new checks are listed above: the refusal handshake cap and the pad backend
-delivery. The previous run `48299889458` on `1128323` passed 23 checks, before those two
-existed. With `PESC_LIVE_DISCOVERY=1` on the owner's PC: 22 passed earlier, before the timing
-checks were added.
+Total: **27 passed, 0 failed** on the owner's PC after the join-flow change in `67191f6`.
+GitHub Actions run `48304128709` on `d57ba14` passed the 25 checks that existed then: the
+refusal handshake cap and the pad backend delivery from this session. The join-flow change
+added two checks for address-with-port parsing and pasted PINs. Run `48299889458` on
+`1128323` passed 23 checks, before the timing checks. With `PESC_LIVE_DISCOVERY=1` on the
+owner's PC: 22 passed earlier, before the timing checks were added.
 
 Defects found and fixed in this session:
 
@@ -98,7 +99,7 @@ a physical pad, guest keyboard delivery, streaming or gameplay latency.
 | Accessible name on every input | 0 missing | 0 problems from the built-in report | VERIFIED |
 | Every interactive control reachable by Tab | 0 problems | 0 problems; navigation has tab order 0, pages 1 | VERIFIED |
 | Layout check at 1200×720 and 1024×600 | no clipping | 0 problems | VERIFIED |
-| Layout check at 125 % and 150 % | no clipping | 0 problems with page and font scale applied | VERIFIED (simulated) |
+| Layout check at 125 % and 150 % | no clipping | 0 problems with page and font scale applied; rechecked at 1024×600 after the join-flow change | VERIFIED (simulated) |
 | Real 125 % and 150 % display scale | legible | not performed | NOT TESTED |
 | Text contrast against the palette | WCAG AA 4.5:1 for body text | one defect: white on `#087AFF` was 3.76:1; primary button is now `#0663D6` at 5.24:1 | VERIFIED (calculated) |
 | Visual review of all eight pages | matches references | eight screenshots of each size inspected; Host, Network and Home looked at in detail | PARTIAL |
