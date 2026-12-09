@@ -23,8 +23,8 @@ public sealed class FrameTimingStats
     {
     }
 
-    /// <summary>Test seam: supplies timestamps in <see cref="Stopwatch.Frequency"/> ticks.</summary>
-    internal FrameTimingStats(Func<long> clock)
+    /// <summary>Supplies timestamps (for tests) in <see cref="Stopwatch.Frequency"/> ticks.</summary>
+    public FrameTimingStats(Func<long> clock)
     {
         this.clock = clock;
     }
