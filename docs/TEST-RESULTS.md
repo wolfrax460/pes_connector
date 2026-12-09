@@ -37,8 +37,10 @@ dotnet run --project tests/PesConnector.Tests/PesConnector.Tests.csproj -c Relea
 | Room | Second guest refused; manual wildcard join works | pass | pass | VERIFIED |
 | Room | Mismatched fingerprint rejected before pairing | pass | pass | VERIFIED |
 | Room | Announcement reflects live state | pass | pass | VERIFIED |
+| Timing | Median, p95, max from an injected clock; empty window reads "not measured" | pass | pass | VERIFIED |
+| Timing | Ring stays at 512 samples; backwards clock makes no huge interval | pass | pass | VERIFIED |
 
-Total: **21 passed, 0 failed**. With `PESC_LIVE_DISCOVERY=1`: **22 passed, 0 failed**.
+Total: **23 passed, 0 failed** (GitHub Actions run `48299889458` on `1128323`). With `PESC_LIVE_DISCOVERY=1` on the owner's PC: 22 passed earlier, before the two timing checks were added.
 
 Defects found and fixed in this session:
 
@@ -128,3 +130,7 @@ card sizes for layout regression checks.
 - Only one PC was available; the second-PC steps are in [QUICKSTART.md](QUICKSTART.md).
 - Intel Quick Sync synthetic H.264 encode was verified in the earlier report; real
   capture through Sunshine is not tested here.
+
+## Input arrival timing (new)
+
+`RoomHost.FrameTiming` reports median, p95 and max gap between accepted guest frames, and the headless host summary prints them (`arrival=not-measured` under 10 samples). These are **host-side arrival intervals only**. They are not input-to-display latency and must not be shown as gameplay latency. Real two-PC values are NOT TESTED.
