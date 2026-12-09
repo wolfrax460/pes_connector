@@ -52,6 +52,7 @@ public sealed class RoomHost : IAsyncDisposable
     private DateTimeOffset? connectedAt;
     private long framesReceived;
     private long framesDropped;
+    private readonly FrameTimingStats frameTiming = new();
     private DateTimeOffset? lastInputAt;
     private ushort lastSequence = ushort.MaxValue;
     private long rateWindowStart = Environment.TickCount64;
@@ -134,6 +135,9 @@ public sealed class RoomHost : IAsyncDisposable
     public long FramesReceived => Interlocked.Read(ref framesReceived);
 
     public long FramesDropped => Interlocked.Read(ref framesDropped);
+
+    /// <summary>Arrival-interval statistics of accepted guest frames. Not gameplay latency.</summary>
+    public FrameTimingSnapshot FrameTiming => frameTiming.Snapshot();
 
     public DateTimeOffset? LastInputAt
     {
@@ -299,6 +303,7 @@ public sealed class RoomHost : IAsyncDisposable
                     guestName = name;
                     guestAddress = peer;
                     connectedAt = DateTimeOffset.UtcNow;
+                    frameTiming.Reset();
                     lastInputAt = null;
                     lastSequence = ushort.MaxValue;
                     rateWindowCount = 0;
@@ -403,6 +408,8 @@ public sealed class RoomHost : IAsyncDisposable
             lastSequence = frame.Sequence;
             lastInputAt = DateTimeOffset.UtcNow;
         }
+
+        frameTiming.Record();
 
         Interlocked.Increment(ref framesReceived);
         InputReceived?.Invoke(state.Sanitized());

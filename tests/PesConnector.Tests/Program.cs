@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Authentication;
@@ -458,6 +459,45 @@ Check("Video profiles describe bounded targets", () =>
     Equal(30, economy.Fps, "Economy frame rate");
     Assert(VideoProfileCatalog.GigabytesPerHour(VideoProfile.Economy) is > 0.5 and < 1.0, "Payload estimate");
     Assert(VideoProfileCatalog.All.Length == Enum.GetValues<VideoProfile>().Length, "Every profile is described");
+});
+
+Check("Frame timing reports median, p95 and max from a controlled clock", () =>
+{
+    var now = 0L;
+    var stats = new FrameTimingStats(() => now);
+    Assert(!stats.Snapshot().IsMeasured, "An empty window must read as not measured");
+
+    // 20 frames at 16 ms, then one stall of 200 ms, then 9 more at 16 ms.
+    var step = Stopwatch.Frequency * 16 / 1000;
+    stats.Record();
+    for (var i = 0; i < 20; i++) { now += step; stats.Record(); }
+    now += Stopwatch.Frequency * 200 / 1000; stats.Record();
+    for (var i = 0; i < 9; i++) { now += step; stats.Record(); }
+
+    var snap = stats.Snapshot();
+    Equal(31L, snap.Frames, "Frames counted");
+    Equal(30, snap.Samples, "Intervals counted");
+    Assert(snap.IsMeasured, "Thirty samples are enough to report");
+    Assert(Math.Abs(snap.MedianMs - 16) < 0.5, $"Median {snap.MedianMs}");
+    Assert(Math.Abs(snap.MaxMs - 200) < 0.5, $"Max {snap.MaxMs}");
+    Assert(snap.P95Ms >= 16 && snap.P95Ms <= 200, $"p95 {snap.P95Ms}");
+
+    stats.Reset();
+    var cleared = stats.Snapshot();
+    Equal(0L, cleared.Frames, "Reset clears frames");
+    Assert(!cleared.IsMeasured, "Reset reads as not measured");
+});
+
+Check("Frame timing ring stays bounded and ignores a backwards clock", () =>
+{
+    var now = 1_000_000L;
+    var stats = new FrameTimingStats(() => now);
+    stats.Record();
+    for (var i = 0; i < FrameTimingStats.Capacity * 3; i++) { now += Stopwatch.Frequency / 100; stats.Record(); }
+    Equal(FrameTimingStats.Capacity, stats.Snapshot().Samples, "Window is capped");
+    now -= Stopwatch.Frequency; // clock jumps back
+    stats.Record();
+    Assert(stats.Snapshot().MaxMs < 1000, "A backwards jump must not create a huge interval");
 });
 
 // ---------------------------------------------------------------- session

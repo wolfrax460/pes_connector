@@ -111,8 +111,12 @@ internal static class Headless
             }
 
             host.Changed -= onChanged;
+            var timing = host.FrameTiming;
+            var timingText = timing.IsMeasured
+                ? $"arrivalMedianMs={timing.MedianMs:F1} arrivalP95Ms={timing.P95Ms:F1} arrivalMaxMs={timing.MaxMs:F1}"
+                : "arrival=not-measured";
             Log($"SUMMARY state={host.State} frames={host.FramesReceived} dropped={host.FramesDropped} " +
-                $"paired={pairedOnce} seconds={Elapsed(started)}");
+                $"{timingText} paired={pairedOnce} seconds={Elapsed(started)}");
             return pairedOnce && host.FramesReceived > 0 ? ExitOk : ExitFailed;
         }
         finally
