@@ -22,6 +22,7 @@ Last synced with `origin` at `8498f78`.
 | Item | Result | Evidence |
 | --- | --- | --- |
 | .NET SDK | **PASS** | SDK `10.0.401` and `10.0.102`, runtime `10.0.12` |
+| GitHub Actions run `48304128709` on `d57ba14` | **PASS** | build, 25 checks, self-check, publish and artifact upload passed |
 | Release build, all projects, `--warnaserror` | **PASS** | 0 warnings, 0 errors |
 | Regression suite | **PASS** | 25 checks, 0 failed |
 | Busy-path handshake cap | **PASS** | 12 peers while busy: peak 2 handshakes, extras closed at accept, paired guest kept sending |

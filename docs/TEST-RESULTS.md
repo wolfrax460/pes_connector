@@ -42,11 +42,11 @@ dotnet run --project tests/PesConnector.Tests/PesConnector.Tests.csproj -c Relea
 | Timing | Median, p95, max from an injected clock; empty window reads "not measured" | pass | pass | VERIFIED |
 | Timing | Ring stays at 512 samples; backwards clock makes no huge interval | pass | pass | VERIFIED |
 
-Total: **25 passed, 0 failed** on the owner's PC on 9 December 2026. The two new checks are
-listed above: the refusal handshake cap and the pad backend delivery. The previous GitHub
-Actions run `48299889458` on `1128323` passed 23 checks, before those two existed. With
-`PESC_LIVE_DISCOVERY=1` on the owner's PC: 22 passed earlier, before the timing checks were
-added.
+Total: **25 passed, 0 failed** on the owner's PC and in GitHub Actions run `48304128709` on
+`d57ba14`. The two new checks are listed above: the refusal handshake cap and the pad backend
+delivery. The previous run `48299889458` on `1128323` passed 23 checks, before those two
+existed. With `PESC_LIVE_DISCOVERY=1` on the owner's PC: 22 passed earlier, before the timing
+checks were added.
 
 Defects found and fixed in this session:
 
@@ -118,7 +118,8 @@ warning 8.59:1, danger 5.38:1. Only the primary button failed, and it was change
 
 | Check | Expected | Observed | Status |
 | --- | --- | --- | --- |
-| GitHub Actions run `48290149328` on `2ecc127` | all steps pass | build, tests, self-check, publish and artifact upload passed | VERIFIED |
+| GitHub Actions run `48304128709` on `d57ba14` | all steps pass | build, 25 checks, self-check, publish and artifact upload passed | VERIFIED |
+| GitHub Actions run `48304144210` on `d57ba14` (pull request) | all steps pass | passed | VERIFIED |
 | Release build, all projects | 0 warnings, 0 errors | 0/0 | VERIFIED |
 | Self-contained win-x64 publish | runs without .NET installed | 224 files, `--self-check` works, published guest paired with the published host | VERIFIED |
 | Installer compiled | setup file | Inno Setup 6 not installed | BLOCKED |
