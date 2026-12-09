@@ -1,25 +1,92 @@
-# Build the diagnostic prototype
+# Build and run
 
-Requires Windows 11 or a supported Windows version for .NET 10, and the .NET 10 SDK. The WinForms shell is a preliminary native UI, not the final design.
+Needs Windows 10 21H2 or later (Windows 11 recommended) and the .NET 10 SDK.
+No NuGet package is used, so a restore works from the SDK alone.
 
-From the repository root:
+## Projects
+
+| Path | Target | Purpose |
+| --- | --- | --- |
+| `src/PesConnector.Shared` | net10.0 | Networking, discovery, session, input, settings |
+| `src/PesConnector` | net10.0-windows | WinForms app |
+| `tests/PesConnector.Tests` | net10.0 | Regression suite, loopback only |
+
+## Build and test
 
 ```powershell
-dotnet build src/PesConnector/PesConnector.csproj -c Release
-dotnet run --project tests/LanProbe.Tests/LanProbe.Tests.csproj -c Release
-dotnet run --project src/PesConnector/PesConnector.csproj
+dotnet --list-sdks
+dotnet build src/PesConnector/PesConnector.csproj -c Release --warnaserror
+dotnet run --project tests/PesConnector.Tests/PesConnector.Tests.csproj -c Release
 ```
 
-An optional self-contained x64 build for staging on a second PC (restore may require internet on the build machine):
+Optional live subnet discovery check (uses the first eligible adapter; firewall may ask):
 
 ```powershell
-dotnet publish src/PesConnector/PesConnector.csproj -c Release -r win-x64 --self-contained true -o artifacts/win-x64
+$env:PESC_LIVE_DISCOVERY = '1'
+dotnet run --project tests/PesConnector.Tests/PesConnector.Tests.csproj -c Release
 ```
 
-Transfer the entire output directory to the second PC. No installer, game files, drivers, telemetry, or streaming engine are included. A self-contained build is not a signed installer.
+## Run the app
 
-The TCP probe listens on a selected private or link-local IPv4 address on port 42717. Join accepts a dotted-decimal IPv4 address and requires a direct Windows route on an eligible interface. The probe sends or answers a fixed diagnostic message. Use this unauthenticated test on an isolated, trusted LAN. Confirm WAN isolation separately, especially with virtual adapters or alternate network paths. Stop the listener when done.
+```powershell
+dotnet run --project src/PesConnector/PesConnector.csproj -c Release
+```
 
-The game picker offers `PES2017.exe` and `FC 2026.exe` in its default filter and shows the selected basename with compatibility marked unverified. Picking a file does not launch it.
+Command-line modes:
 
-See the [local validation report](LOCAL-VALIDATION.md) and the [two-PC experiment](PHASE-1.md).
+| Mode | Purpose |
+| --- | --- |
+| `--self-check` | Print adapters, prerequisites, game metadata and pad slots; write `%LOCALAPPDATA%\PesConnector\self-check.txt` |
+| `--ui-smoke` | Build the shell, show it briefly, close it; exit code 0 means no exception |
+| `--ui-smoke --shot <file.png>` | Also save one screenshot |
+| `--ui-smoke --shot-dir <folder>` | Save one PNG per page |
+| `--ui-smoke --size 1024x600` | Set the client size for a layout check |
+| `--layout-report` | Print measured card sizes and child bounds for layout work |
+
+## Publish a portable folder
+
+```powershell
+pwsh -File build/publish.ps1
+```
+
+This writes `artifacts/win-x64` (self-contained, about 219 files), copies the license,
+quick start and notices, and writes `SHA256SUMS.txt`. Test it with:
+
+```powershell
+artifacts\win-x64\PesConnector.exe --self-check
+```
+
+The publish is **not** signed. Do not describe it as signed.
+
+## Installer (optional, needs Inno Setup 6)
+
+```powershell
+pwsh -File build/publish.ps1
+ISCC.exe build\pes-connector.iss
+```
+
+Output goes to `build\output`. The definition installs with user privileges, adds no
+driver, no firewall rule and no certificate, and removes only
+`%LOCALAPPDATA%\PESConnector` on uninstall. Compilation and signing need the owner's
+approval; see [STATUS.md](STATUS.md).
+
+## Ports on the test LAN
+
+| Port | Use |
+| --- | --- |
+| 42717/TCP | Diagnostic probe |
+| 42718/TCP | Input room |
+| 42719/UDP | Discovery broadcast |
+
+Allow the app on the private network profile for the test interface only. Do not forward
+these ports and do not enable UPnP.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| Room does not open | Port 42718 already in use, or the adapter was removed. Choose another adapter. |
+| Guest list stays empty | Firewall blocks UDP 42719, or the PCs are on different subnets. Use the manual address. |
+| "No direct route" from the probe | A gateway or a second adapter owns the route. Use one test link. |
+| Pairing refused | Wrong PIN, room closed, or three earlier failures blocked the address for ten minutes. |
+| Keyboard input does nothing in the game | Expected: no approved signed virtual pad backend is wired yet. |

@@ -6,8 +6,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>PesConnector</AssemblyName>
+    <RootNamespace>PesConnector</RootNamespace>
+    <Version>0.2.0</Version>
+    <Product>PES Connector</Product>
+    <Company>PES Connector contributors</Company>
+    <Description>Offline local-network companion for authorized PES 2017 exhibition matches.</Description>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Shared/LanProbe.cs" Link="LanProbe.cs" />
+    <ProjectReference Include="..\PesConnector.Shared\PesConnector.Shared.csproj" />
   </ItemGroup>
 </Project>

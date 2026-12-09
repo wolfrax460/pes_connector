@@ -1,5 +1,11 @@
 # Phase 1 Windows controller backend review
 
+> **Decision 2026-12-09:** no backend is approved for use by the app. The input path stays
+> backend-neutral, the app only detects a registered ViGEmBus service, and no driver is
+> installed, driven or shipped. Guest frames are validated and counted but not delivered
+> to PES. A future adapter must use a Microsoft-signed transport that passes a cold,
+> offline install. Full reasoning: [ADR-0002](ADR/0002-virtual-gamepad-gate.md).
+
 Research date **2026-12-09 (Africa/Kigali)**. The release and compatibility evidence comes from published upstream materials. The official ViGEmBus setup executable was downloaded for the read-only checks below. Driver catalog validation, clean offline installation, cold boot, pad enumeration and gameplay remain **pending**.
 
 ## Candidate releases

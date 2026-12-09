@@ -1,5 +1,12 @@
 # Phase 1 — Offline match qualification
 
+> **Update 2026-12-09.** The companion now has a private room on TCP 42718, subnet
+discovery on UDP 42719, a PIN pairing flow, a validated input channel and a guest keyboard
+map. The two-PC match is still pending, and no signed virtual pad backend is wired, so
+guest input does not reach the game. Step 3 below now uses the app's own room instead of
+the diagnostic probe; the probe remains a separate reachability check. See
+[ARCHITECTURE.md](ARCHITECTURE.md) and [STATUS.md](STATUS.md).
+
 The two-PC match remains **pending**. See the [single-PC validation results](LOCAL-VALIDATION.md) and [controller backend review](CONTROLLER-BACKEND.md). This repository contains original companion code and sanitized testing documentation.
 
 ## Scope
