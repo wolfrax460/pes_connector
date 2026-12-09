@@ -12,3 +12,7 @@ The current WinForms shell can select a local IPv4 adapter, start a TCP diagnost
 The planned media architecture uses separately installed Sunshine and Moonlight with an approved virtual gamepad backend, subject to real two-PC testing and licensing review. Native LAN support has not been established for the target patch. No proprietary game files or third-party binaries are included.
 
 Original project source is MIT licensed; external components have their own licenses.
+
+## Agent handover
+
+Start with [AI engineering handover](docs/AI-HANDOVER.md), [research summary](docs/RESEARCH-SUMMARY.md), [current status](docs/STATUS.md), and [visual references and logo](docs/design/README.md). The owner can provide the original PNG concept art and private research bundle separately.
