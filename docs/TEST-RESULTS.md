@@ -71,6 +71,7 @@ card sizes for layout regression checks.
 
 | Check | Expected | Observed | Status |
 | --- | --- | --- | --- |
+| GitHub Actions run `48290149328` on `2ecc127` | all steps pass | build, tests, self-check, publish and artifact upload passed | VERIFIED |
 | Release build, all projects | 0 warnings, 0 errors | 0/0 | VERIFIED |
 | Self-contained win-x64 publish | runs without .NET installed | 219 files, `--self-check` works | VERIFIED |
 | Installer compiled | setup file | Inno Setup 6 not installed | BLOCKED |

@@ -51,6 +51,13 @@ The prototype grew into a functional **offline host-and-join companion**:
 4. **Installer and signature.** The definition exists; compilation and signing need the
    owner.
 
+## Inputs not available in this session
+
+The private ZIP with the ten Phase 0 reports, the three PNG concept images and the
+generated logo was not supplied, so the work used `docs/RESEARCH-SUMMARY.md`, the earlier
+reports already quoted in the repository, and the four design vectors in `docs/design`.
+Send the ZIP before any design or research decision that needs the original images.
+
 ## Next commands for the owner
 
 ```powershell
