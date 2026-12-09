@@ -593,6 +593,66 @@ await CheckAsync("A second guest is refused while one is paired, and manual join
     await manual.DisposeAsync();
 });
 
+await CheckAsync("A busy host caps concurrent refusal handshakes", async () =>
+{
+    var port = FreePort();
+    await using var host = new RoomHost(new RoomHostOptions("Test Room", "Host PC", loopbackAdapter(port), port));
+    var guest = await RoomGuest.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), host.RoomId, "Guest 1",
+        host.Pin, null);
+    var flood = new List<TcpClient>();
+    try
+    {
+        // Twelve peers that connect while the room is busy and never start a TLS handshake.
+        for (var i = 0; i < 12; i++)
+        {
+            var client = new TcpClient();
+            await client.ConnectAsync(IPAddress.Loopback, port);
+            flood.Add(client);
+        }
+
+        await WaitUntilAsync(() => host.BusyHandshakePeak == RoomHost.MaxConcurrentRefusals,
+            "The refusal slots filled", 4000);
+        await WaitUntilAsync(() => host.BusyHandshakesDropped > 0, "Extra peers closed at accept", 4000);
+
+        Assert(host.BusyHandshakesInFlight <= RoomHost.MaxConcurrentRefusals,
+            $"In-flight refusal handshakes {host.BusyHandshakesInFlight} exceeded the cap");
+        Equal(RoomHost.MaxConcurrentRefusals, host.BusyHandshakePeak, "Refusal handshake peak");
+
+        // The paired guest keeps its channel while the flood waits.
+        guest.Submit(new GamepadState((ushort)PadButton.A, 0, 0, 0, 0, 0, 0));
+        await WaitUntilAsync(() => host.FramesReceived > 0, "Guest input during the flood");
+    }
+    finally
+    {
+        foreach (var client in flood) client.Dispose();
+        await guest.DisposeAsync();
+    }
+
+    await WaitUntilAsync(() => host.BusyHandshakesInFlight == 0, "Refusal handshakes ended", 15000);
+});
+
+await CheckAsync("Guest frames reach the pad backend and go neutral on leave", async () =>
+{
+    var port = FreePort();
+    await using var host = new RoomHost(new RoomHostOptions("Test Room", "Host PC", loopbackAdapter(port), port));
+    Assert(host.PadBackend is NullPadBackend, "The default backend must deliver nothing");
+    Assert(!host.PadBackend.IsAvailable, "An unqualified path must not report availability");
+
+    var backend = new RecordingPadBackend();
+    host.PadBackend = backend;
+
+    var guest = await RoomGuest.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), host.RoomId, "Guest 1",
+        host.Pin, null);
+    guest.Submit(new GamepadState((ushort)PadButton.B, 0, 0, 1234, 0, 0, 0));
+    await WaitUntilAsync(() => backend.States.Any(state => state.Has(PadButton.B)), "Backend received the pad state");
+    await guest.DisposeAsync();
+
+    await WaitUntilAsync(() =>
+            backend.States.Count > 0 && backend.States[backend.States.Count - 1] == GamepadState.Neutral,
+        "Backend received a neutral state after the guest left");
+    Equal(0L, host.PadBackendFailures, "Backend failures");
+});
+
 await CheckAsync("A mismatched fingerprint is rejected before pairing", async () =>
 {
     var port = FreePort();
@@ -626,3 +686,28 @@ if (failures.Count > 0)
 }
 
 return 0;
+
+/// <summary>Test backend that records every state it receives.</summary>
+sealed class RecordingPadBackend : IPadBackend
+{
+    private readonly List<GamepadState> states = [];
+
+    public string Name => "Recording test backend";
+
+    public bool IsAvailable => true;
+
+    public IReadOnlyList<GamepadState> States
+    {
+        get
+        {
+            lock (states) return states.ToArray();
+        }
+    }
+
+    public void Submit(GamepadState state)
+    {
+        lock (states) states.Add(state);
+    }
+
+    public void Dispose() { }
+}

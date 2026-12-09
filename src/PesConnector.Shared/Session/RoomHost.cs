@@ -33,10 +33,14 @@ public sealed class RoomHost : IAsyncDisposable
     private static readonly TimeSpan BlockDuration = TimeSpan.FromMinutes(10);
     private const int MaxFailures = 3;
 
+    /// <summary>How many refused peers may hold a TLS handshake at the same time.</summary>
+    public const int MaxConcurrentRefusals = 2;
+
     private readonly RoomHostOptions options;
     private readonly TcpListener listener;
     private readonly CancellationTokenSource stop = new();
     private readonly SemaphoreSlim guestSlot = new(1, 1);
+    private readonly SemaphoreSlim refusalSlots = new(MaxConcurrentRefusals, MaxConcurrentRefusals);
     private readonly List<Task> guests = [];
     private readonly Lock gate = new();
     private readonly Dictionary<IPAddress, FailureRecord> failures = [];
@@ -57,6 +61,11 @@ public sealed class RoomHost : IAsyncDisposable
     private ushort lastSequence = ushort.MaxValue;
     private long rateWindowStart = Environment.TickCount64;
     private int rateWindowCount;
+    private int busyHandshakesInFlight;
+    private int busyHandshakePeak;
+    private long busyHandshakesDropped;
+    private long padBackendFailures;
+    private IPadBackend padBackend = NullPadBackend.Instance;
 
     public string RoomId { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(4));
     public string Pin { get; }
@@ -67,6 +76,29 @@ public sealed class RoomHost : IAsyncDisposable
 
     /// <summary>Raised on a background thread. The handler must not block.</summary>
     public event Action<GamepadState>? InputReceived;
+
+    /// <summary>
+    /// Where the guest pad is delivered. It defaults to <see cref="NullPadBackend"/>: the room
+    /// validates and counts guest input, but nothing is written to the game. The owner of the
+    /// backend disposes it; the room never does.
+    /// </summary>
+    public IPadBackend PadBackend
+    {
+        get => Volatile.Read(ref padBackend);
+        set => padBackend = value ?? NullPadBackend.Instance;
+    }
+
+    /// <summary>Backend calls that threw. A backend fault never stops the room.</summary>
+    public long PadBackendFailures => Interlocked.Read(ref padBackendFailures);
+
+    /// <summary>TLS handshakes now running for refused extra peers.</summary>
+    public int BusyHandshakesInFlight => Volatile.Read(ref busyHandshakesInFlight);
+
+    /// <summary>Highest number of concurrent refusal handshakes seen on this room.</summary>
+    public int BusyHandshakePeak => Volatile.Read(ref busyHandshakePeak);
+
+    /// <summary>Connections closed without a handshake because the refusal cap was full.</summary>
+    public long BusyHandshakesDropped => Interlocked.Read(ref busyHandshakesDropped);
 
     public RoomHost(RoomHostOptions options)
     {
@@ -187,9 +219,20 @@ public sealed class RoomHost : IAsyncDisposable
 
                 // One guest owns the slot. A peer that arrives while the room is busy still
                 // gets a TLS session, so the guest can show a real refusal instead of a reset.
+                // A flood of such peers must not pile up handshakes: only a fixed number run at
+                // once. The rest are closed at accept, before any key exchange work starts.
                 if (!await guestSlot.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
                 {
-                    Track(RefuseBusyAsync(client, token));
+                    if (refusalSlots.Wait(0))
+                    {
+                        Track(RefuseBusyAsync(client, token));
+                    }
+                    else
+                    {
+                        Interlocked.Increment(ref busyHandshakesDropped);
+                        client.Dispose();
+                    }
+
                     continue;
                 }
 
@@ -214,32 +257,61 @@ public sealed class RoomHost : IAsyncDisposable
     /// <summary>Completes the secure handshake, then refuses the extra peer inside the session.</summary>
     private async Task RefuseBusyAsync(TcpClient client, CancellationToken token)
     {
-        using (client)
+        var running = Interlocked.Increment(ref busyHandshakesInFlight);
+        int peak;
+        do
         {
-            try
-            {
-                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-                deadline.CancelAfter(HandshakeTimeout);
-                await using var ssl = new SslStream(client.GetStream(), false);
-                await ssl.AuthenticateAsServerAsync(ServerOptions(), deadline.Token).ConfigureAwait(false);
+            peak = Volatile.Read(ref busyHandshakePeak);
+        }
+        while (running > peak && Interlocked.CompareExchange(ref busyHandshakePeak, running, peak) != peak);
 
-                // Read the greeting first, so the guest has finished writing before the refusal.
+        try
+        {
+            using (client)
+            {
                 try
                 {
-                    await SessionProtocol.ReadAsync(ssl, deadline.Token).ConfigureAwait(false);
+                    await RefuseInsideSessionAsync(client, token).ConfigureAwait(false);
                 }
-                catch (SessionProtocolException) { }
-
-                await RefuseAsync(ssl, RefusalReason.Busy, "The host already has a guest.", deadline.Token)
-                    .ConfigureAwait(false);
-                SetStatus(RoomState.Listening, "A second guest was refused while the room is busy.");
+                catch (OperationCanceledException) { }
+                catch (IOException) { }
+                catch (SocketException) { }
+                catch (AuthenticationException) { }
+                catch (ObjectDisposedException) { }
             }
-            catch (OperationCanceledException) { }
-            catch (IOException) { }
-            catch (SocketException) { }
-            catch (AuthenticationException) { }
-            catch (ObjectDisposedException) { }
         }
+        finally
+        {
+            Interlocked.Decrement(ref busyHandshakesInFlight);
+            refusalSlots.Release();
+        }
+    }
+
+    private async Task RefuseInsideSessionAsync(TcpClient client, CancellationToken token)
+    {
+        try
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(HandshakeTimeout);
+            await using var ssl = new SslStream(client.GetStream(), false);
+            await ssl.AuthenticateAsServerAsync(ServerOptions(), deadline.Token).ConfigureAwait(false);
+
+            // Read the greeting first, so the guest has finished writing before the refusal.
+            try
+            {
+                await SessionProtocol.ReadAsync(ssl, deadline.Token).ConfigureAwait(false);
+            }
+            catch (SessionProtocolException) { }
+
+            await RefuseAsync(ssl, RefusalReason.Busy, "The host already has a guest.", deadline.Token)
+                .ConfigureAwait(false);
+            SetStatus(RoomState.Listening, "A second guest was refused while the room is busy.");
+        }
+        catch (OperationCanceledException) { }
+        catch (IOException) { }
+        catch (SocketException) { }
+        catch (AuthenticationException) { }
+        catch (ObjectDisposedException) { }
     }
 
     private async Task HandleGuestAsync(TcpClient client, CancellationToken token)
@@ -372,6 +444,7 @@ public sealed class RoomHost : IAsyncDisposable
                 }
 
                 InputReceived?.Invoke(GamepadState.Neutral);
+                Deliver(GamepadState.Neutral);
                 if (State != RoomState.Stopped)
                     SetStatus(RoomState.Listening, $"Waiting for one guest on {options.Adapter.Address}:{options.Port}.");
             }
@@ -411,8 +484,23 @@ public sealed class RoomHost : IAsyncDisposable
 
         frameTiming.Record();
 
+        var sanitized = state.Sanitized();
         Interlocked.Increment(ref framesReceived);
-        InputReceived?.Invoke(state.Sanitized());
+        InputReceived?.Invoke(sanitized);
+        Deliver(sanitized);
+    }
+
+    /// <summary>Sends one state to the pad backend. A backend fault is counted, never rethrown.</summary>
+    private void Deliver(GamepadState state)
+    {
+        try
+        {
+            Volatile.Read(ref padBackend).Submit(state);
+        }
+        catch (Exception)
+        {
+            Interlocked.Increment(ref padBackendFailures);
+        }
     }
 
     private SslServerAuthenticationOptions ServerOptions() => new()
@@ -503,6 +591,7 @@ public sealed class RoomHost : IAsyncDisposable
 
         certificate.Dispose();
         guestSlot.Dispose();
+        refusalSlots.Dispose();
         stop.Dispose();
         SetStatus(RoomState.Stopped, "Room closed.");
     }
