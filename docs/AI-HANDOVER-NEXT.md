@@ -61,6 +61,7 @@ physical controller input, 125/150 % DPI, installer compilation and signing.
 | Guest | `Session/RoomGuest.cs` | fingerprint pin, newest-frame mailbox |
 | Input model | `Input/GamepadState.cs` | 12-byte wire state, key map with deadzone |
 | Delivery point for a pad backend | `RoomHost.InputReceived` | Single place to attach an adapter |
+| Headless host and guest | `src/PesConnector/Cli/Headless.cs` | Console pair test; same room code as the UI |
 | UI shell | `Ui/MainForm.cs`, `Ui/PageBase.cs`, `Ui/Theme.cs` | Eight pages, cards are one-column tables |
 | Platform checks | `Platform/*.cs` | XInput read, opt-in key hook, detection, diagnostics |
 
@@ -83,7 +84,9 @@ dotnet build src/PesConnector/PesConnector.csproj -c Release --warnaserror
 dotnet run --project tests/PesConnector.Tests/PesConnector.Tests.csproj -c Release
 src\PesConnector\bin\Release\net10.0-windows\PesConnector.exe --self-check
 src\PesConnector\bin\Release\net10.0-windows\PesConnector.exe --ui-smoke --shot-dir $env:TEMP\pesc
-pwsh -File build/publish.ps1
+src\PesConnector\bin\Release\net10.0-windows\PesConnector.exe --host --pin 123456
+src\PesConnector\bin\Release\net10.0-windows\PesConnector.exe --guest --host 192.168.50.2 --pin 123456
+powershell -File build/publish.ps1
 ```
 
 Keep the working branch `feat/phase-1-lan-companion`, small commits, and the design of the

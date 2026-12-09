@@ -13,6 +13,9 @@ The prototype grew into a functional **offline host-and-join companion**:
 - `src/PesConnector` (net10.0-windows WinForms): eight-page dark-navy shell from the
   design references, game inspection, prerequisite detection, XInput read, opt-in key
   capture, sanitized diagnostics export, UI smoke and self-check modes.
+- `src/PesConnector/Cli`: headless `--host` and `--guest` modes. They pair two PCs over
+  the real input room and print frame counters, with no window and no video. Steps:
+  [HEADLESS-TESTING.md](HEADLESS-TESTING.md).
 - `tests/PesConnector.Tests`: 21 default regression checks plus one opt-in live
   discovery check. All pass on this PC.
 - `build/publish.ps1` and `build/pes-connector.iss`: self-contained staging folder and a
@@ -27,9 +30,10 @@ The prototype grew into a functional **offline host-and-join companion**:
 | Regression suite | **PASS** | 21 checks, 0 failed |
 | Live subnet discovery broadcast | **PASS** | 22 checks with `PESC_LIVE_DISCOVERY=1`; room found on `192.168.56.1` |
 | Loopback TLS room pairing with PIN | **PASS** | pair, input delivered, neutral frame on disconnect |
+| Headless host and guest, two processes | **PASS** | fixed PIN, 214 frames, 0 dropped, wrong PIN refused, neutral after leave |
 | Wrong PIN, repeated failures, busy room, fingerprint mismatch | **PASS** | all refused as designed |
 | UI smoke, 1200×720 and 1024×600 | **PASS** | form builds, eight pages render, no unhandled exception |
-| Self-contained win-x64 publish | **PASS** | 219 files in `artifacts/win-x64`, bundled runtime runs `--self-check` |
+| Self-contained win-x64 publish | **PASS** | 224 files in `artifacts/win-x64`, bundled runtime runs `--self-check` and pairs headless |
 | Installer compilation | **BLOCKED** | Inno Setup 6 is not installed; needs owner approval |
 | Two-PC match | **NOT TESTED** | no second PC in this session |
 | Sunshine/Moonlight streaming | **NOT TESTED** | not installed here |
@@ -64,8 +68,11 @@ Send the ZIP before any design or research decision that needs the original imag
 dotnet build src/PesConnector/PesConnector.csproj -c Release --warnaserror
 dotnet run --project tests/PesConnector.Tests/PesConnector.Tests.csproj -c Release
 src\PesConnector\bin\Release\net10.0-windows\PesConnector.exe --self-check
-pwsh -File build/publish.ps1
+powershell -File build/publish.ps1
 ```
+
+`pwsh` is PowerShell 7 and is not needed: Windows PowerShell 5.1 runs
+`build/publish.ps1` in the same way.
 
 Then follow [QUICKSTART.md](QUICKSTART.md) for the isolated two-PC test, and record the
 result in [TEST-RESULTS.md](TEST-RESULTS.md).

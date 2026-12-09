@@ -9,6 +9,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (Cli.Headless.IsRequested(args))
+        {
+            Cli.ConsoleSession.Attach();
+            return Cli.Headless.Run(args);
+        }
+
         ApplicationConfiguration.Initialize();
 
         if (args.Contains("--self-check", StringComparer.Ordinal))

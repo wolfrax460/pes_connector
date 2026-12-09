@@ -42,15 +42,22 @@ Command-line modes:
 | `--ui-smoke --shot-dir <folder>` | Save one PNG per page |
 | `--ui-smoke --size 1024x600` | Set the client size for a layout check |
 | `--layout-report` | Print measured card sizes and child bounds for layout work |
+| `--host --pin 123456` | Headless host; prints room id, PIN, fingerprint and input counters |
+| `--guest --host <ip> --pin 123456` | Headless guest; pairs and sends a synthetic pad pattern |
+| `--help` | Print the headless usage |
+
+Headless pairing steps and expected output: [HEADLESS-TESTING.md](HEADLESS-TESTING.md).
 
 ## Publish a portable folder
 
 ```powershell
-pwsh -File build/publish.ps1
+powershell -File build/publish.ps1
 ```
 
-This writes `artifacts/win-x64` (self-contained, about 219 files), copies the license,
-quick start and notices, and writes `SHA256SUMS.txt`. Test it with:
+`pwsh` (PowerShell 7) is optional; Windows PowerShell 5.1 runs the same script.
+
+This writes `artifacts/win-x64` (self-contained, about 224 files), copies the license,
+quick start, headless guide and notices, and writes `SHA256SUMS.txt`. Test it with:
 
 ```powershell
 artifacts\win-x64\PesConnector.exe --self-check
@@ -61,7 +68,7 @@ The publish is **not** signed. Do not describe it as signed.
 ## Installer (optional, needs Inno Setup 6)
 
 ```powershell
-pwsh -File build/publish.ps1
+powershell -File build/publish.ps1
 ISCC.exe build\pes-connector.iss
 ```
 

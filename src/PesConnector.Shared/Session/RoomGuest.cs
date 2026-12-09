@@ -4,7 +4,6 @@ using System.Security.Authentication;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using PesConnector.Input;
-using PesConnector.Session;
 
 namespace PesConnector.Session;
 
@@ -78,13 +77,13 @@ public sealed class RoomGuest : IAsyncDisposable
             deadline.CancelAfter(HandshakeTimeout);
             await client.ConnectAsync(host.Address, host.Port, deadline.Token).ConfigureAwait(false);
 
-            var pinOk = expectedFingerprint is not null;
+            var requirePin = expectedFingerprint is not null;
             ssl = new SslStream(client.GetStream(), false, (_, certificate, _, _) =>
             {
                 if (certificate is null) return false;
                 using var remote = new X509Certificate2(certificate);
                 var fingerprint = SessionCertificates.Fingerprint(remote);
-                if (!pinOk) return true;
+                if (!requirePin) return true;
                 return string.Equals(fingerprint, expectedFingerprint, StringComparison.OrdinalIgnoreCase);
             });
 
@@ -134,7 +133,7 @@ public sealed class RoomGuest : IAsyncDisposable
                 throw new SessionProtocolException("The host did not confirm the pair.");
 
             var slot = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(ready.Payload);
-            return new RoomGuest(client, ssl, host, roomId, guestName, fingerprint, pinOk, slot);
+            return new RoomGuest(client, ssl, host, roomId, guestName, fingerprint, requirePin, slot);
         }
         catch
         {

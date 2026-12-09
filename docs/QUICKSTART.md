@@ -33,6 +33,14 @@ PC. A two-PC match with the game is **not** verified.
 3. Install Sunshine on the host and Moonlight on the guest from their official releases.
    This app does not install them.
 
+## 2b. Optional: headless pairing check
+
+Before you start the game, you can check the pair with no window. On the host PC run
+`PesConnector.exe --host --pin 123456`, then on the guest PC run
+`PesConnector.exe --guest --host <host ip> --pin 123456`. The host must show rising frame
+counters. Full steps: [HEADLESS-TESTING.md](HEADLESS-TESTING.md). This checks pairing
+and input transport only. It is not a match.
+
 ## 3. Host
 
 1. Open **Game setup**, select your authorized game executable, then **Re-inspect**.

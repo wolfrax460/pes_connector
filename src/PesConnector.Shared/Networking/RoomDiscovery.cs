@@ -143,11 +143,6 @@ public sealed class RoomDirectory(TimeSpan ttl)
             lock (rooms) return rooms.Count;
         }
     }
-
-    public void Clear()
-    {
-        lock (rooms) rooms.Clear();
-    }
 }
 
 /// <summary>Broadcasts a room announcement on one selected adapter. Never crosses a gateway.</summary>

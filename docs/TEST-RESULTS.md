@@ -52,6 +52,34 @@ Defects found and fixed in this session:
    The certificate now imports with a temporary user key that .NET removes on dispose.
 5. Card height and nested rows clipped controls at 1024×600. Cards are now one-column
    tables with measured rows.
+6. A busy host refused a second guest with a plain-text frame on a TLS port, so the guest
+   saw a handshake error instead of a reason. The refusal now arrives inside the TLS
+   session and names the reason (`The host already has a guest.`).
+7. The headless mode test found that the guest option `--host <ip>` was read as the host
+   mode. The mode is now the first argument only.
+
+## Headless host and guest (two processes on one PC)
+
+Commands (Release build, loopback adapter, fixed PIN):
+
+```powershell
+.\PesConnector.exe --host --adapter 127.0.0.1 --port 43319 --pin 123456 --no-discovery --seconds 25
+.\PesConnector.exe --guest --host 127.0.0.1 --port 43319 --pin 654321 --name "Guest PC" --seconds 3
+.\PesConnector.exe --guest --host 127.0.0.1 --port 43319 --pin 123456 --name "Guest PC" --seconds 6
+```
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Host prints room id, PIN, address and fingerprint | printed | `ROOM id=779DC599 pin=123456 fingerprint=6F9B460F2502098B`, `LISTEN address=127.0.0.1:43319` | VERIFIED |
+| Wrong PIN | refusal with a reason, exit 1 | `PAIR failed: Wrong room PIN.`, exit 1 | VERIFIED |
+| Correct PIN | pair, exit 0 | `PAIRED ... slot=1`, exit 0 | VERIFIED |
+| Input frames cross the channel | counters rise, no drops | guest 214 sent, host 214 received, 0 dropped | VERIFIED |
+| Host applies guest state | axes follow the pattern | `LX 19563 LY -19563`, then `[no buttons]` after leave | VERIFIED |
+| Guest leaves | host returns to listening with neutral input | `The guest left.`, neutral state | VERIFIED |
+| Two PCs over a switch | pair and frames | loopback only | NOT TESTED |
+
+This proves the pairing and input transport with two processes. It does not prove a match,
+a physical pad, guest keyboard delivery, streaming or gameplay latency.
 
 ## UI smoke and layout
 
@@ -73,7 +101,7 @@ card sizes for layout regression checks.
 | --- | --- | --- | --- |
 | GitHub Actions run `48290149328` on `2ecc127` | all steps pass | build, tests, self-check, publish and artifact upload passed | VERIFIED |
 | Release build, all projects | 0 warnings, 0 errors | 0/0 | VERIFIED |
-| Self-contained win-x64 publish | runs without .NET installed | 219 files, `--self-check` works | VERIFIED |
+| Self-contained win-x64 publish | runs without .NET installed | 224 files, `--self-check` works, published guest paired with the published host | VERIFIED |
 | Installer compiled | setup file | Inno Setup 6 not installed | BLOCKED |
 | Installer signed | trusted signature | no certificate available | BLOCKED |
 | Clean install and uninstall on a fresh Windows image | pass | not performed | NOT TESTED |

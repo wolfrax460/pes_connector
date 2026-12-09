@@ -14,10 +14,10 @@ public enum RoomState
     Stopped,
     Listening,
     Connected,
-    Faulted,
 }
 
-public sealed record RoomHostOptions(string RoomName, string HostName, LanAdapter Adapter, int Port = RoomHost.DefaultPort);
+public sealed record RoomHostOptions(string RoomName, string HostName, LanAdapter Adapter,
+    int Port = RoomHost.DefaultPort, string? Pin = null);
 
 /// <summary>
 /// Host side of one private input room. The room uses TLS with an ephemeral self-signed
@@ -58,9 +58,8 @@ public sealed class RoomHost : IAsyncDisposable
     private int rateWindowCount;
 
     public string RoomId { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(4));
-    public string Pin { get; } = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+    public string Pin { get; }
     public string Fingerprint { get; }
-    public RoomHostOptions Options => options;
     public int Port => options.Port;
 
     public event EventHandler? Changed;
@@ -71,6 +70,7 @@ public sealed class RoomHost : IAsyncDisposable
     public RoomHost(RoomHostOptions options)
     {
         this.options = options;
+        Pin = ResolvePin(options.Pin);
         certificate = SessionCertificates.CreateEphemeral();
         Fingerprint = SessionCertificates.Fingerprint(certificate);
         listener = new TcpListener(options.Adapter.Address, options.Port);
@@ -181,9 +181,11 @@ public sealed class RoomHost : IAsyncDisposable
                     break;
                 }
 
+                // One guest owns the slot. A peer that arrives while the room is busy still
+                // gets a TLS session, so the guest can show a real refusal instead of a reset.
                 if (!await guestSlot.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
                 {
-                    _ = RefuseBusyAsync(client, token);
+                    Track(RefuseBusyAsync(client, token));
                     continue;
                 }
 
@@ -205,6 +207,7 @@ public sealed class RoomHost : IAsyncDisposable
         }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
+    /// <summary>Completes the secure handshake, then refuses the extra peer inside the session.</summary>
     private async Task RefuseBusyAsync(TcpClient client, CancellationToken token)
     {
         using (client)
@@ -212,15 +215,26 @@ public sealed class RoomHost : IAsyncDisposable
             try
             {
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-                deadline.CancelAfter(TimeSpan.FromSeconds(2));
-                await using var stream = client.GetStream();
-                await stream.WriteAsync(SessionProtocol.Encode(SessionMessageType.Refused, 0,
-                    SessionMessages.Refused(RefusalReason.Busy, "The host already has a guest.")),
-                    deadline.Token).ConfigureAwait(false);
+                deadline.CancelAfter(HandshakeTimeout);
+                await using var ssl = new SslStream(client.GetStream(), false);
+                await ssl.AuthenticateAsServerAsync(ServerOptions(), deadline.Token).ConfigureAwait(false);
+
+                // Read the greeting first, so the guest has finished writing before the refusal.
+                try
+                {
+                    await SessionProtocol.ReadAsync(ssl, deadline.Token).ConfigureAwait(false);
+                }
+                catch (SessionProtocolException) { }
+
+                await RefuseAsync(ssl, RefusalReason.Busy, "The host already has a guest.", deadline.Token)
+                    .ConfigureAwait(false);
+                SetStatus(RoomState.Listening, "A second guest was refused while the room is busy.");
             }
             catch (OperationCanceledException) { }
             catch (IOException) { }
             catch (SocketException) { }
+            catch (AuthenticationException) { }
+            catch (ObjectDisposedException) { }
         }
     }
 
@@ -241,13 +255,7 @@ public sealed class RoomHost : IAsyncDisposable
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                 deadline.CancelAfter(HandshakeTimeout);
                 await using var ssl = new SslStream(client.GetStream(), false);
-                await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
-                {
-                    ServerCertificate = certificate,
-                    ClientCertificateRequired = false,
-                    EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
-                    CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
-                }, deadline.Token).ConfigureAwait(false);
+                await ssl.AuthenticateAsServerAsync(ServerOptions(), deadline.Token).ConfigureAwait(false);
 
                 var hello = await SessionProtocol.ReadAsync(ssl, deadline.Token).ConfigureAwait(false);
                 if (hello.Type != SessionMessageType.Hello
@@ -398,6 +406,23 @@ public sealed class RoomHost : IAsyncDisposable
 
         Interlocked.Increment(ref framesReceived);
         InputReceived?.Invoke(state.Sanitized());
+    }
+
+    private SslServerAuthenticationOptions ServerOptions() => new()
+    {
+        ServerCertificate = certificate,
+        ClientCertificateRequired = false,
+        EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+        CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
+    };
+
+    /// <summary>A fixed PIN is allowed for scripted tests; it must be exactly six digits.</summary>
+    private static string ResolvePin(string? requested)
+    {
+        if (string.IsNullOrEmpty(requested)) return RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        if (requested.Length != 6 || !requested.All(char.IsAsciiDigit))
+            throw new ArgumentException("A room PIN is exactly six digits.", nameof(requested));
+        return requested;
     }
 
     private static async Task WriteAsync(Stream stream, byte[] frame, CancellationToken token) =>

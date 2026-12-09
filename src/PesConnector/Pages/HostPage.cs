@@ -213,7 +213,6 @@ internal sealed class HostPage : PageBase
         {
             RoomState.Connected => $"Paired. {host.GuestName} controls input slot 1.",
             RoomState.Listening => host.Status,
-            RoomState.Faulted => "Room faulted",
             _ => "Room is closing",
         };
         stateValue.ForeColor = host.State == RoomState.Connected ? Theme.Success : Theme.Text;

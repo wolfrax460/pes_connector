@@ -233,12 +233,8 @@ public static class SessionMessages
     }
 }
 
-/// <summary>Helpers for input sequencing and bounded rate accounting.</summary>
+/// <summary>Sequence comparison that tolerates the 16-bit counter wrapping around.</summary>
 public static class SessionFlow
 {
     public static bool IsNewer(ushort candidate, ushort current) => (ushort)(candidate - current) is > 0 and < 0x8000;
-
-    public static int ClampRate(int requested) => Math.Clamp(requested, 30, SessionProtocol.MaxInputFramesPerSecond);
-
-    public static GamepadState Validate(GamepadState state) => state.Sanitized();
 }

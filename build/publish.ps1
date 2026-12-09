@@ -8,8 +8,11 @@
   an installer, sign anything, install a driver or touch the game.
 
 .EXAMPLE
-  pwsh -File build/publish.ps1
-  pwsh -File build/publish.ps1 -Runtime win-x64 -Output D:\stage\pesc
+  powershell -File build/publish.ps1
+  powershell -File build/publish.ps1 -Runtime win-x64 -Output D:\stage\pesc
+
+.NOTES
+  Windows PowerShell 5.1 and PowerShell 7 both run this script.
 #>
 [CmdletBinding()]
 param(
@@ -31,7 +34,7 @@ dotnet publish $project -c $Configuration -r $Runtime --self-contained true `
     -p:DebugType=None -p:DebugSymbols=false -o $Output
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
-foreach ($file in @('LICENSE', 'docs/QUICKSTART.md', 'docs/THIRD-PARTY-NOTICES.md')) {
+foreach ($file in @('LICENSE', 'docs/QUICKSTART.md', 'docs/HEADLESS-TESTING.md', 'docs/THIRD-PARTY-NOTICES.md')) {
     $source = Join-Path $root $file
     if (Test-Path $source) {
         Copy-Item $source (Join-Path $Output (Split-Path -Leaf $file)) -Force

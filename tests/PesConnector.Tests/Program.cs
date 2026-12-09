@@ -467,7 +467,9 @@ LanAdapter loopbackAdapter(int port) => new(IPAddress.Loopback, 8, 1, "Loopback"
 await CheckAsync("Room host and guest pair over TLS with the PIN", async () =>
 {
     var port = FreePort();
-    await using var host = new RoomHost(new RoomHostOptions("Test Room", "Host PC", loopbackAdapter(port), port));
+    await using var host = new RoomHost(new RoomHostOptions("Test Room", "Host PC", loopbackAdapter(port), port,
+        "123456"));
+    Equal("123456", host.Pin, "A fixed PIN is kept");
     var received = new List<GamepadState>();
     host.InputReceived += state =>
     {
@@ -475,7 +477,7 @@ await CheckAsync("Room host and guest pair over TLS with the PIN", async () =>
     };
 
     var guest = await RoomGuest.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), host.RoomId,
-        "Guest PC", host.Pin, host.Fingerprint);
+        "Guest PC", "123456", host.Fingerprint);
     try
     {
         Equal((ushort)1, guest.InputSlot, "Guest input slot");
@@ -533,10 +535,13 @@ await CheckAsync("A second guest is refused while one is paired, and manual join
     try
     {
         Assert(!first.FingerprintPinned, "Manual join has no discovered fingerprint");
-        await ExpectAsync<Exception>(async () =>
+        var busy = await ExpectAsync<InvalidOperationException>(async () =>
                 await RoomGuest.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), host.RoomId, "Guest 2",
                     host.Pin, null),
             "Second guest");
+        // The refusal must arrive inside the secure session, not as a plain-text frame or a reset.
+        Assert(busy.Message.Contains("already has a guest", StringComparison.OrdinalIgnoreCase),
+            "Busy refusal must state the reason: " + busy.Message);
     }
     finally
     {

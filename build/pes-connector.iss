@@ -4,7 +4,7 @@
 ; or include any game file. Review before you run the compiler.
 ;
 ; Build order:
-;   1. pwsh -File build/publish.ps1
+;   1. powershell -File build/publish.ps1
 ;   2. ISCC.exe build\pes-connector.iss
 ; The output goes to build\output. Sign it only with a certificate you own.
 
