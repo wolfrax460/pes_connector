@@ -37,10 +37,16 @@ dotnet run --project tests/PesConnector.Tests/PesConnector.Tests.csproj -c Relea
 | Room | Second guest refused; manual wildcard join works | pass | pass | VERIFIED |
 | Room | Mismatched fingerprint rejected before pairing | pass | pass | VERIFIED |
 | Room | Announcement reflects live state | pass | pass | VERIFIED |
+| Room | A busy host caps refusal handshakes; extra peers are closed at accept | peak at the cap, guest keeps its channel | peak 2, 10 of 12 peers dropped before TLS, guest frame delivered | VERIFIED |
+| Delivery | Default pad backend writes nothing; a test backend receives frames and a neutral frame on leave | pass | pass, 0 backend failures | VERIFIED |
 | Timing | Median, p95, max from an injected clock; empty window reads "not measured" | pass | pass | VERIFIED |
 | Timing | Ring stays at 512 samples; backwards clock makes no huge interval | pass | pass | VERIFIED |
 
-Total: **23 passed, 0 failed** (GitHub Actions run `48299889458` on `1128323`). With `PESC_LIVE_DISCOVERY=1` on the owner's PC: 22 passed earlier, before the two timing checks were added.
+Total: **25 passed, 0 failed** on the owner's PC on 9 December 2026. The two new checks are
+listed above: the refusal handshake cap and the pad backend delivery. The previous GitHub
+Actions run `48299889458` on `1128323` passed 23 checks, before those two existed. With
+`PESC_LIVE_DISCOVERY=1` on the owner's PC: 22 passed earlier, before the timing checks were
+added.
 
 Defects found and fixed in this session:
 
@@ -87,15 +93,26 @@ a physical pad, guest keyboard delivery, streaming or gameplay latency.
 
 | Check | Expected | Observed | Status |
 | --- | --- | --- | --- |
-| Form builds, eight pages render, no exception at 1200×720 | pass | pass | VERIFIED |
-| Same at 1024×600 with scrolling | pass | pass | VERIFIED |
-| Keyboard focus reaches navigation and card controls | pass | navigation uses real buttons with tab stops; full review not done | PARTIAL |
-| 125 % and 150 % DPI | legible | not performed | NOT TESTED |
-| Contrast, accessible names | labels present | most inputs carry `AccessibleName`; audit not done | PARTIAL |
-| Visual review of all eight pages | matches references | screenshots inspected for layout; not every page reviewed | PARTIAL |
+| Form builds, eight pages render, no exception at 1200×720 | pass | pass, exit 0 | VERIFIED |
+| Same at 1024×600 with scrolling | pass | pass, exit 0 | VERIFIED |
+| Accessible name on every input | 0 missing | 0 problems from the built-in report | VERIFIED |
+| Every interactive control reachable by Tab | 0 problems | 0 problems; navigation has tab order 0, pages 1 | VERIFIED |
+| Layout check at 1200×720 and 1024×600 | no clipping | 0 problems | VERIFIED |
+| Layout check at 125 % and 150 % | no clipping | 0 problems with page and font scale applied | VERIFIED (simulated) |
+| Real 125 % and 150 % display scale | legible | not performed | NOT TESTED |
+| Text contrast against the palette | WCAG AA 4.5:1 for body text | one defect: white on `#087AFF` was 3.76:1; primary button is now `#0663D6` at 5.24:1 | VERIFIED (calculated) |
+| Visual review of all eight pages | matches references | eight screenshots of each size inspected; Host, Network and Home looked at in detail | PARTIAL |
 
-`--ui-smoke --shot-dir <folder>` writes one PNG per page. `--layout-report` prints measured
-card sizes for layout regression checks.
+`--ui-smoke --shot-dir <folder>` writes one PNG per page, prints the tab order and accessible
+names of every page, and returns exit code 1 if a name, a tab stop or the layout is wrong.
+`--scale 1.25` or `--scale 1.5` enlarges every page and its fonts inside the same window. That
+is the layout stress case at a higher display scale, not a real display setting: no Windows DPI
+setting was changed. `--layout-report` prints measured card sizes and runs the same clipping
+check.
+
+Contrast values were calculated from the palette with the WCAG relative-luminance formula:
+text on background 17.23:1, muted text on a card 7.21:1, cyan headings on a card 7.87:1,
+warning 8.59:1, danger 5.38:1. Only the primary button failed, and it was changed.
 
 ## Build and packaging
 
@@ -134,3 +151,9 @@ card sizes for layout regression checks.
 ## Input arrival timing (new)
 
 `RoomHost.FrameTiming` reports median, p95 and max gap between accepted guest frames, and the headless host summary prints them (`arrival=not-measured` under 10 samples). These are **host-side arrival intervals only**. They are not input-to-display latency and must not be shown as gameplay latency. Real two-PC values are NOT TESTED.
+
+The Host page and the Network page now show the same values under the label "Input arrival
+interval", with the sentence that it is not input-to-display latency. Below 10 samples both
+pages read "Not measured". A guest sees "Not measured here. The host measures guest input
+arrival." The label was confirmed in the measured layout report of both pages; no live room
+was open while a screenshot was taken, so the filled-in values were not seen on screen.
