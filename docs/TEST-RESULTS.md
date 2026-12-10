@@ -170,3 +170,20 @@ was open while a screenshot was taken, so the filled-in values were not seen on 
 | Input frames, latency, video, gameplay | measured | not recorded | NOT TESTED |
 
 Machine details, firewall settings and WAN state were not recorded. This is a pairing check only.
+
+## Sunshine on the weak host (owner log, 2026-12-10)
+
+Sunshine `2026.914.233613` run on the host laptop (Intel UHD, device id `9A78`, 1366x768 display).
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Intel Quick Sync H.264 encoder opens | encoder found | `Found H.264 encoder: h264_qsv [quicksync]` | VERIFIED (encoder init only) |
+| Intel Quick Sync HEVC encoder opens | encoder found | `Found HEVC encoder: hevc_qsv [quicksync]` | VERIFIED (encoder init only) |
+| AV1 encoder | not required | `av1_qsv` unsupported on this GPU | VERIFIED (not available) |
+| NVENC | not expected | not supported (Intel GPU only) | VERIFIED (not available) |
+| Virtual gamepad | none installed | `ViGEmBus is not installed or running`, `No gamepad input is available` | VERIFIED (expected, ADR-0002) |
+| Sunshine web UI | opens on port 47990 | `Fatal: HTTP interface failed to initialize` (`credentials/cakey.pem` could not be opened) | FAILED, under investigation |
+
+Encoder initialisation is not a performance result. Encode time, frame pacing, CPU load and
+latency are NOT TESTED. A first run without administrator rights also logged
+`Permission denied` for `C:\Program Files\Sunshine\config`.
