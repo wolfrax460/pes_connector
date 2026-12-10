@@ -75,3 +75,23 @@ powershell -File build/publish.ps1
 
 Then follow [QUICKSTART.md](QUICKSTART.md) for the isolated two-PC test, and record the result
 in [TEST-RESULTS.md](TEST-RESULTS.md).
+
+## Update 2026-12-10
+
+- **First real two-PC pairing: VERIFIED by the owner (not by CI).** Host and guest paired on a Windows
+  phone hotspot (`192.168.137.x`): the host page showed "Paired. Guest controls input slot 1", and the
+  guest saw the room in Nearby rooms. The school network (`10.5.x.x`) did not work: `ping` returned
+  "Destination host unreachable" from the guest's own address, which points to client isolation.
+  This proves discovery and pairing only. It does not prove a match, video or gameplay input.
+- Join flow now accepts `ip` or `ip:port` and PINs pasted with spaces or hyphens; errors say what to check.
+- Match checklist added to Host and Join pages (`MatchGuide`). CI run `48499802884`: 28 checks pass.
+- Decision: use the official Sunshine and Moonlight unchanged. See [ADR-0004](ADR/0004-bundle-official-streaming-stack.md).
+- The checklist and join-flow screens were checked by CI build and tests only. Nobody has looked at the
+  new checklist on a real window yet.
+
+### Next for the next agent
+
+1. Owner: install official Sunshine on the host and Moonlight on the guest, record versions and the
+   result of pairing them over the hotspot in `TEST-RESULTS.md`.
+2. Read `moonlight --help` from the installed release on a test PC. Only then consider a launcher.
+3. Gamepad backend stays blocked until the owner approves a test (ADR-0002).

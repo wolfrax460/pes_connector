@@ -159,3 +159,14 @@ interval", with the sentence that it is not input-to-display latency. Below 10 s
 pages read "Not measured". A guest sees "Not measured here. The host measures guest input
 arrival." The label was confirmed in the measured layout report of both pages; no live room
 was open while a screenshot was taken, so the filled-in values were not seen on screen.
+
+## Two-PC pairing on a phone hotspot (owner test, 2026-12-09)
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Guest `ping` to host on the school network | replies | "Destination host unreachable" from the guest's own address | VERIFIED (blocked) |
+| Pair with room over the Windows hotspot | pair | "Paired. Guest controls input slot 1." on host; room listed on guest | VERIFIED (owner screenshots) |
+| Discovery on the hotspot | room visible | `sam room`, `192.168.137.1:42718`, 1/1 players | VERIFIED (owner screenshots) |
+| Input frames, latency, video, gameplay | measured | not recorded | NOT TESTED |
+
+Machine details, firewall settings and WAN state were not recorded. This is a pairing check only.
