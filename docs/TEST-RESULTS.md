@@ -202,3 +202,17 @@ The Sunshine first-run failure came from a `credentials` folder left empty by a 
 write permission. Sunshine logged that `sunshine.exe` must be started from the Start Menu shortcut,
 not run manually. While streaming, the guest controls the host's whole desktop: acceptable for this
 test with a trusted person only.
+
+## Launching the game through Sunshine (owner report, 2026-12-10)
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Sunshine starts the game from its application list | game process starts | The game window appeared. Earlier attempts failed with `Failed to launch process: 2` (wrong dash character in the command path) and `267` (wrong dash in the working directory); both were configuration errors, not Sunshine faults. | VERIFIED (owner report, Sunshine log) |
+| Game reaches its menu | menu | The game showed its own licence/activation dialog (error code `88500005`) asking for a code from the publisher's support site | BLOCKED |
+| Full match, Player 2 gamepad, streaming quality | measured | not performed | NOT TESTED |
+
+The activation dialog belongs to the game, not to PES Connector or Sunshine. This project does not
+bypass licence or activation checks (see the handover rules). The machine-specific request code
+shown by that dialog must not be committed or posted. The authorized launch path (STATUS blocker 2)
+remains unresolved. Sunshine's launch settings were verified with the game's executable untouched
+(size and modified date unchanged).
