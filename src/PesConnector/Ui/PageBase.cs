@@ -226,6 +226,52 @@ internal abstract class PageBase : UserControl
         UseMnemonic = false,
     };
 
+    /// <summary>
+    /// Shows the steps in a card. The labels are created once and updated in place, because a card
+    /// gives every child its own table row and rows are not reclaimed when a child is removed.
+    /// Each step shows a text state, not only a color.
+    /// </summary>
+    protected static void FillGuide(Card card, IReadOnlyList<Session.GuideStep> steps)
+    {
+        var labels = card.Controls.OfType<Label>().Where(label => label.Tag as string == "guide").ToList();
+        while (labels.Count < steps.Count)
+        {
+            var created = new Label
+            {
+                Tag = "guide",
+                AutoSize = true,
+                MaximumSize = new Size(900, 0),
+                Font = Theme.Body,
+                Margin = new Padding(0, 3, 0, 5),
+                UseMnemonic = false,
+            };
+            card.Controls.Add(created);
+            labels.Add(created);
+        }
+
+        for (var i = 0; i < labels.Count; i++)
+        {
+            if (i >= steps.Count)
+            {
+                labels[i].Visible = false;
+                continue;
+            }
+
+            var step = steps[i];
+            var text = $"{i + 1}. {step.Title} — {step.StateLabel}\n    {step.Detail}";
+            if (labels[i].Text != text) labels[i].Text = text;
+            labels[i].Visible = true;
+            labels[i].ForeColor = step.State switch
+            {
+                Session.GuideState.Done => Theme.Success,
+                Session.GuideState.ToDo => Theme.Cyan,
+                Session.GuideState.Blocked => Theme.Warning,
+                _ => Theme.Muted,
+            };
+            labels[i].AccessibleName = $"Step {i + 1}, {step.Title}, {step.StateLabel}";
+        }
+    }
+
     protected static Label KeyLabel(string key) => new()
     {
         Text = key,

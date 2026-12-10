@@ -39,6 +39,8 @@ internal sealed class HostPage : PageBase
     private readonly Label inputValue = Value("No input received");
     private readonly Label timingValue = Value("Not measured");
     private readonly Label discoveryValue = Value("Room is not advertised");
+    private readonly Card guide = new("Match checklist",
+        "What is done and what is still needed. Streaming and the game run in separate programs.");
 
     public HostPage(AppServices services)
         : base(services, "Host match lobby",
@@ -100,7 +102,7 @@ internal sealed class HostPage : PageBase
         discovery.Controls.Add(Theme.MutedLabel(
             "Broadcasts stay on this subnet. Do not forward ports or enable UPnP for a local match."));
 
-        Stack.Controls.AddRange([room, pairing, input, discovery]);
+        Stack.Controls.AddRange([guide, room, pairing, input, discovery]);
         services.Changed += (_, _) =>
         {
             if (Visible) RefreshPage();
@@ -195,6 +197,13 @@ internal sealed class HostPage : PageBase
         FillAdapters();
         var host = Services.Host;
         var open = host is not null;
+        FillGuide(guide, Session.MatchGuide.ForHost(new Session.MatchFacts(
+            open,
+            host?.State == RoomState.Connected,
+            Platform.LocalComponents.Sunshine(),
+            false,
+            Platform.LocalComponents.PadService(),
+            Services.SelectedAdapter()?.Address.ToString())));
 
         startButton.Text = open ? "Room open" : "Open room";
         startButton.Enabled = !open;

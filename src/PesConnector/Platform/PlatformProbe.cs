@@ -103,3 +103,16 @@ internal static class Prerequisites
         return list;
     }
 }
+
+internal static class LocalComponents
+{
+    public static bool Sunshine() =>
+        PlatformProbe.ProgramFilesDirectory("Sunshine") || PlatformProbe.ServiceRegistered("SunshineService");
+
+    public static bool Moonlight() =>
+        PlatformProbe.ProgramFilesDirectory("Moonlight Game Streaming") ||
+        PlatformProbe.ProgramFilesDirectory("Moonlight") ||
+        PlatformProbe.LocalAppDataDirectory("Moonlight");
+
+    public static bool PadService() => PlatformProbe.ServiceRegistered("ViGEmBus");
+}

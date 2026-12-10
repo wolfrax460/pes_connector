@@ -36,6 +36,8 @@ internal sealed class JoinPage : PageBase
     private readonly Label metricsValue = Value("No session");
     private readonly Label manualValue = Value("Discover a room, or enter the host address and PIN.");
     private readonly System.Windows.Forms.Timer refresh = new() { Interval = 1000 };
+    private readonly Card guide = new("Match checklist",
+        "What is done and what is still needed. The video comes from Moonlight, which is a separate program.");
 
     public JoinPage(AppServices services)
         : base(services, "Join match",
@@ -93,7 +95,7 @@ internal sealed class JoinPage : PageBase
         stateCard.Controls.Add(Theme.MutedLabel(
             "Capture reads only the keys bound in Controllers, on this PC, while the room is open. It never stores text and never sends keystrokes."));
 
-        Stack.Controls.AddRange([discoveryCard, manualCard, stateCard]);
+        Stack.Controls.AddRange([guide, discoveryCard, manualCard, stateCard]);
         captureKeys.CheckedChanged += (_, _) => ToggleCapture();
         refresh.Tick += (_, _) => RefreshRooms();
         refresh.Start();
@@ -298,6 +300,13 @@ internal sealed class JoinPage : PageBase
     protected override void RefreshPage()
     {
         var guest = Services.Guest;
+        FillGuide(guide, Session.MatchGuide.ForGuest(new Session.MatchFacts(
+            false,
+            guest?.IsConnected == true,
+            false,
+            Platform.LocalComponents.Moonlight(),
+            false,
+            guest?.HostEndPoint.Address.ToString() ?? (string.IsNullOrWhiteSpace(manualAddress.Text) ? null : manualAddress.Text.Trim()))));
         leaveButton.Enabled = guest is not null;
         pairButton.Enabled = guest is null;
         captureKeys.Enabled = guest is not null;

@@ -520,6 +520,28 @@ Check("PIN normalizer accepts pasted forms and rejects wrong lengths", () =>
     Assert(!RoomPin.TryNormalize(null, out _), "Null");
 });
 
+Check("Match guide never reports unobserved steps as done", () =>
+{
+    var none = new MatchFacts(false, false, false, false, false, null);
+    var host = MatchGuide.ForHost(none);
+    Assert(host.All(step => step.State != GuideState.Done), "Nothing observed means nothing is done");
+    Assert(host.Any(step => step.Title.Contains("gamepad") && step.State == GuideState.Blocked), "Pad step is blocked, not ready");
+
+    var ready = MatchGuide.ForHost(new MatchFacts(true, true, true, false, true, "192.168.137.1"));
+    Equal(GuideState.Done, ready[0].State, "Room open is done");
+    Equal(GuideState.Done, ready[1].State, "Paired is done");
+    Equal(GuideState.Manual, ready[2].State, "Sunshine setup stays manual, the app cannot see it");
+    Equal(GuideState.Blocked, ready[3].State, "A detected pad service is still not wired by this app");
+    Assert(!ready.Any(step => step.State == GuideState.Done && step.Title.Contains("Start")), "Game start is never done");
+
+    var guest = MatchGuide.ForGuest(new MatchFacts(false, true, false, true, false, "192.168.137.1"));
+    Equal(GuideState.Done, guest[0].State, "Guest paired is done");
+    Equal(GuideState.Done, guest[1].State, "Moonlight found is done");
+    Assert(guest[2].Detail.Contains("192.168.137.1"), "Moonlight step names the host IP");
+    Assert(guest[2].Detail.Contains("different PIN"), "Warns that the room PIN and Moonlight PIN differ");
+    Assert(guest.All(step => step.StateLabel.Length > 0), "Every step has a text label");
+});
+
 // ---------------------------------------------------------------- session
 
 LanAdapter loopbackAdapter(int port) => new(IPAddress.Loopback, 8, 1, "Loopback", "Loopback test adapter");
