@@ -187,3 +187,18 @@ Sunshine `2026.914.233613` run on the host laptop (Intel UHD, device id `9A78`, 
 Encoder initialisation is not a performance result. Encode time, frame pacing, CPU load and
 latency are NOT TESTED. A first run without administrator rights also logged
 `Permission denied` for `C:\Program Files\Sunshine\config`.
+
+## Sunshine + Moonlight desktop stream on a phone/Windows hotspot (owner report, 2026-12-10)
+
+| Check | Expected | Observed | Status |
+| --- | --- | --- | --- |
+| Sunshine web UI after clearing an empty `credentials` folder and starting from the Start Menu as administrator | page opens | opened; pending pairing request from the guest at `192.168.137.94` | VERIFIED (owner screenshot) |
+| Moonlight PIN pairing with Sunshine | paired | paired | VERIFIED (owner report) |
+| Moonlight shows the host desktop on the guest and the guest controls the host | stream runs | stream runs; owner used the host from the guest PC | VERIFIED (owner report) |
+| Video quality, frame rate, latency, CPU/GPU load, audio | measured | not recorded | NOT TESTED |
+| PES 2017 through Sunshine, Player 2 gamepad, full match | match completes | not performed | NOT TESTED |
+
+The Sunshine first-run failure came from a `credentials` folder left empty by a launch without
+write permission. Sunshine logged that `sunshine.exe` must be started from the Start Menu shortcut,
+not run manually. While streaming, the guest controls the host's whole desktop: acceptable for this
+test with a trusted person only.
